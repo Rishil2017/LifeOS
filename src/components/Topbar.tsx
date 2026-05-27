@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, Search, Plus, CalendarDays, LayoutGrid,
-  ListChecks, Sparkles, Home, Timer, Keyboard,
+  ListChecks, Sparkles, Home, Timer, Keyboard, Compass,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useDayStore } from '@/store/DayStore';
@@ -15,6 +15,7 @@ const VIEWS: { id: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'month',     label: 'Month',  icon: LayoutGrid },
   { id: 'week',      label: 'Week',   icon: CalendarDays },
   { id: 'agenda',    label: 'Agenda', icon: ListChecks },
+  { id: 'future',    label: 'Future', icon: Compass },
 ];
 
 export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
@@ -29,6 +30,7 @@ export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
   const title = useMemo(() => {
     if (viewMode === 'dashboard') return 'Today';
     if (viewMode === 'agenda') return 'Agenda';
+    if (viewMode === 'future') return 'Future Self';
     return fmtMonth(anchor);
   }, [anchor, viewMode]);
 

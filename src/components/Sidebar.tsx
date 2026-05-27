@@ -4,7 +4,7 @@ import { MiniCalendar } from './MiniCalendar';
 import { stickerById, STICKERS } from '@/lib/stickers';
 import { fromKey, fmtShortDate, dkey } from '@/lib/date';
 import {
-  Pin, Heart, Image as ImageIcon, FileText, Sparkles, Filter, Circle, Flame, BarChart3, LogOut, Cloud, CloudOff,
+  Pin, Heart, Image as ImageIcon, FileText, Sparkles, Filter, Circle, Flame, BarChart3, LogOut, Cloud, CloudOff, Compass, Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabaseEnabled } from '@/lib/supabase';
@@ -13,6 +13,7 @@ import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const {
     days, openWorkspace, habits, streakFor, setWeeklyReviewOpen, syncing,
+    setViewMode, setLockInOpen,
   } = useDayStore();
   const [filter, setFilter] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -57,7 +58,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <button
         onClick={() => { setWeeklyReviewOpen(true); onNavigate?.(); }}
-        className="card p-3 mb-4 text-left group hover:border-accent-500/40 transition flex items-center gap-3"
+        className="card p-3 mb-2 text-left group hover:border-accent-500/40 transition flex items-center gap-3"
       >
         <div className="size-8 rounded-lg bg-accent-500/15 grid place-items-center">
           <BarChart3 size={14} className="text-accent-300" />
@@ -65,6 +66,32 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <div className="flex-1">
           <div className="text-xs font-medium">Weekly review</div>
           <div className="text-[10px] text-ink-400">Mood · habits · reflections</div>
+        </div>
+      </button>
+
+      <button
+        onClick={() => { setViewMode('future'); onNavigate?.(); }}
+        className="card p-3 mb-2 text-left group hover:border-accent-500/40 transition flex items-center gap-3"
+      >
+        <div className="size-8 rounded-lg bg-accent-500/15 grid place-items-center">
+          <Compass size={14} className="text-accent-300" />
+        </div>
+        <div className="flex-1">
+          <div className="text-xs font-medium">Future Self</div>
+          <div className="text-[10px] text-ink-400">Vision · identity · alignment</div>
+        </div>
+      </button>
+
+      <button
+        onClick={() => { setLockInOpen(true); onNavigate?.(); }}
+        className="card p-3 mb-4 text-left group hover:border-accent-500/40 transition flex items-center gap-3"
+      >
+        <div className="size-8 rounded-lg bg-accent-500/15 grid place-items-center">
+          <Lock size={14} className="text-accent-300" />
+        </div>
+        <div className="flex-1">
+          <div className="text-xs font-medium">Lock-In Mode</div>
+          <div className="text-[10px] text-ink-400">Distraction-free execution</div>
         </div>
       </button>
 

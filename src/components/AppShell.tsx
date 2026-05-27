@@ -6,6 +6,9 @@ import { Dashboard } from './dashboard/Dashboard';
 import { MonthView } from './calendar/MonthView';
 import { WeekView } from './calendar/WeekView';
 import { AgendaView } from './calendar/AgendaView';
+import { FutureSelfView } from './future/FutureSelfView';
+import { VisualizationMode } from './future/VisualizationMode';
+import { LockInMode } from './future/LockInMode';
 import { DayWorkspace } from './day/DayWorkspace';
 import { SearchPalette } from './SearchPalette';
 import { QuickCapture } from './QuickCapture';
@@ -85,6 +88,13 @@ export function AppShell() {
                     <AgendaView />
                   </motion.div>
                 )}
+                {viewMode === 'future' && (
+                  <motion.div key="future"
+                    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}>
+                    <FutureSelfView />
+                  </motion.div>
+                )}
               </AnimatePresence>
             </div>
           </div>
@@ -99,6 +109,8 @@ export function AppShell() {
       <WeeklyReview />
       <FocusMode />
       <FocusPill />
+      <VisualizationMode />
+      <LockInMode />
       <FloatingAddButton />
 
       <button

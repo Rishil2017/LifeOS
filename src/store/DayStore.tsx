@@ -8,7 +8,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AccentTheme, AppPrefs, DateKey, DayData, Habit, HabitLogs, ViewMode } from '@/types';
+import type {
+  AccentTheme, AppPrefs, DateKey, DayData, FutureSelfData,
+  Habit, HabitLogs, IdentityStatement, Milestone, ProofMoment, VisionItem, ViewMode,
+} from '@/types';
 import { storage } from '@/lib/storage';
 import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
@@ -70,6 +73,27 @@ interface Ctx {
   setAccent: (a: AccentTheme) => void;
   setDefaultView: (v: ViewMode) => void;
 
+  // Future Self
+  futureSelf: FutureSelfData;
+  updateFutureSelf: (patch: Partial<FutureSelfData> | ((p: FutureSelfData) => FutureSelfData)) => void;
+  addIdentityStatement: (text: string) => void;
+  removeIdentityStatement: (id: string) => void;
+  toggleIdentityPin: (id: string) => void;
+  addMilestone: (m: Omit<Milestone, 'id' | 'createdAt' | 'status' | 'progress'> & Partial<Pick<Milestone, 'status' | 'progress'>>) => void;
+  updateMilestone: (id: string, patch: Partial<Milestone>) => void;
+  removeMilestone: (id: string) => void;
+  addVisionItem: (item: Omit<VisionItem, 'id' | 'addedAt'>) => void;
+  updateVisionItem: (id: string, patch: Partial<VisionItem>) => void;
+  removeVisionItem: (id: string) => void;
+  addProof: (p: Omit<ProofMoment, 'id' | 'createdAt'>) => void;
+  removeProof: (id: string) => void;
+
+  // Fullscreen modes
+  visualizationOpen: boolean;
+  setVisualizationOpen: (b: boolean) => void;
+  lockInOpen: boolean;
+  setLockInOpen: (b: boolean) => void;
+
   // Sync status
   syncing: boolean;
 }
@@ -81,6 +105,17 @@ const DEFAULT_HABITS: Habit[] = [
   { id: 'h-read',  name: 'Read 30m',  emoji: '📚', color: '#10b981', createdAt: 0 },
   { id: 'h-deep',  name: 'Deep work', emoji: '🎯', color: '#a855f7', createdAt: 0 },
 ];
+
+const DEFAULT_FUTURE_SELF: FutureSelfData = {
+  visionItems: [],
+  identityStatements: [],
+  milestones: [],
+  proofs: [],
+};
+
+function rid(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
 
 export function DayStoreProvider({ children }: { children: ReactNode }) {
   const [days, setDays] = useState<Record<DateKey, DayData>>(() => storage.loadAllDays());
@@ -107,6 +142,8 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [weeklyReviewOpen, setWeeklyReviewOpen] = useState(false);
   const [focusOpen, setFocusOpen] = useState(false);
+  const [visualizationOpen, setVisualizationOpen] = useState(false);
+  const [lockInOpen, setLockInOpen] = useState(false);
 
   // Apply accent theme to the root element whenever it changes.
   useEffect(() => {
@@ -296,6 +333,137 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   }, [prefs]);
 
   // ---------------------------------------------------------------------------
+  // Future Self — all mutations go through prefs so they piggyback on the
+  // existing user_prefs row sync (local + cloud + realtime).
+  // ---------------------------------------------------------------------------
+  const futureSelf = useMemo<FutureSelfData>(
+    () => prefs.futureSelf ?? DEFAULT_FUTURE_SELF,
+    [prefs.futureSelf],
+  );
+
+  const updateFutureSelf = useCallback<Ctx['updateFutureSelf']>((patch) => {
+    setPrefs((prev) => {
+      const cur = prev.futureSelf ?? DEFAULT_FUTURE_SELF;
+      const nextFS = typeof patch === 'function'
+        ? (patch as (p: FutureSelfData) => FutureSelfData)(cur)
+        : { ...cur, ...patch };
+      const next = { ...prev, futureSelf: nextFS };
+      storage.savePrefs(next);
+      return next;
+    });
+  }, []);
+
+  const addIdentityStatement = useCallback((text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    updateFutureSelf((fs) => ({
+      ...fs,
+      identityStatements: [
+        ...fs.identityStatements,
+        { id: rid('id'), text: t, createdAt: Date.now() },
+      ],
+    }));
+  }, [updateFutureSelf]);
+
+  const removeIdentityStatement = useCallback((id: string) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      identityStatements: fs.identityStatements.filter((s) => s.id !== id),
+    }));
+  }, [updateFutureSelf]);
+
+  const toggleIdentityPin = useCallback((id: string) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      identityStatements: fs.identityStatements.map((s) =>
+        s.id === id ? { ...s, pinned: !s.pinned } : s,
+      ),
+    }));
+  }, [updateFutureSelf]);
+
+  const addMilestone = useCallback<Ctx['addMilestone']>((m) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      milestones: [
+        ...fs.milestones,
+        {
+          ...m,
+          id: rid('ms'),
+          createdAt: Date.now(),
+          status: m.status ?? 'pending',
+          progress: m.progress ?? 0,
+        } as Milestone,
+      ],
+    }));
+  }, [updateFutureSelf]);
+
+  const updateMilestone = useCallback((id: string, patch: Partial<Milestone>) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      milestones: fs.milestones.map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m, ...patch };
+        if (next.progress >= 100) {
+          next.status = 'done';
+          next.completedAt = next.completedAt ?? Date.now();
+        } else if (next.status === 'done' && (patch.progress ?? next.progress) < 100) {
+          next.status = 'active';
+          next.completedAt = undefined;
+        }
+        return next;
+      }),
+    }));
+  }, [updateFutureSelf]);
+
+  const removeMilestone = useCallback((id: string) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      milestones: fs.milestones.filter((m) => m.id !== id),
+    }));
+  }, [updateFutureSelf]);
+
+  const addVisionItem = useCallback<Ctx['addVisionItem']>((item) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      visionItems: [
+        ...fs.visionItems,
+        { ...item, id: rid('vi'), addedAt: Date.now() },
+      ],
+    }));
+  }, [updateFutureSelf]);
+
+  const updateVisionItem = useCallback((id: string, patch: Partial<VisionItem>) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      visionItems: fs.visionItems.map((v) => (v.id === id ? { ...v, ...patch } : v)),
+    }));
+  }, [updateFutureSelf]);
+
+  const removeVisionItem = useCallback((id: string) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      visionItems: fs.visionItems.filter((v) => v.id !== id),
+    }));
+  }, [updateFutureSelf]);
+
+  const addProof = useCallback<Ctx['addProof']>((p) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      proofs: [
+        ...fs.proofs,
+        { ...p, id: rid('pr'), createdAt: Date.now() },
+      ],
+    }));
+  }, [updateFutureSelf]);
+
+  const removeProof = useCallback((id: string) => {
+    updateFutureSelf((fs) => ({
+      ...fs,
+      proofs: fs.proofs.filter((p) => p.id !== id),
+    }));
+  }, [updateFutureSelf]);
+
+  // ---------------------------------------------------------------------------
   // Global keyboard shortcuts
   // ---------------------------------------------------------------------------
   useEffect(() => {
@@ -311,6 +479,8 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         e.preventDefault(); setQuickOpen((v) => !v);
       } else if (meta && e.key.toLowerCase() === 'f') {
         e.preventDefault(); setFocusOpen((v) => !v);
+      } else if (meta && e.key.toLowerCase() === 'l') {
+        e.preventDefault(); setLockInOpen((v) => !v);
       } else if (!inField && e.key === '?') {
         e.preventDefault(); setShortcutsOpen((v) => !v);
       } else if (!inField && e.key.toLowerCase() === 't') {
@@ -321,6 +491,8 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         setQuickOpen(false);
         setShortcutsOpen(false);
         setWeeklyReviewOpen(false);
+        setVisualizationOpen(false);
+        setLockInOpen(false);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -339,12 +511,26 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
     addFocusMinutes,
     prefs, setAccent, setDefaultView,
+    futureSelf, updateFutureSelf,
+    addIdentityStatement, removeIdentityStatement, toggleIdentityPin,
+    addMilestone, updateMilestone, removeMilestone,
+    addVisionItem, updateVisionItem, removeVisionItem,
+    addProof, removeProof,
+    visualizationOpen, setVisualizationOpen,
+    lockInOpen, setLockInOpen,
     syncing,
   }), [
     days, selectedDate, getDay, updateDay, viewMode, workspaceOpen, openWorkspace, closeWorkspace,
     searchOpen, quickOpen, shortcutsOpen, weeklyReviewOpen, focusOpen,
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
-    addFocusMinutes, prefs, setAccent, setDefaultView, syncing,
+    addFocusMinutes, prefs, setAccent, setDefaultView,
+    futureSelf, updateFutureSelf,
+    addIdentityStatement, removeIdentityStatement, toggleIdentityPin,
+    addMilestone, updateMilestone, removeMilestone,
+    addVisionItem, updateVisionItem, removeVisionItem,
+    addProof, removeProof,
+    visualizationOpen, lockInOpen,
+    syncing,
   ]);
 
   return <DayCtx.Provider value={value}>{children}</DayCtx.Provider>;

@@ -12,6 +12,7 @@ const GROUPS: { title: string; items: { keys: string[]; label: string }[] }[] = 
       { keys: [Cmd, 'K'], label: 'Search across every day' },
       { keys: [Cmd, 'N'], label: 'Quick capture (note · task · link · sticker · image)' },
       { keys: [Cmd, 'F'], label: 'Toggle focus mode' },
+      { keys: [Cmd, 'L'], label: 'Toggle Lock-In Mode' },
       { keys: ['T'], label: 'Jump to today' },
       { keys: ['?'], label: 'Show this shortcut sheet' },
       { keys: ['Esc'], label: 'Close any overlay' },

@@ -68,6 +68,11 @@ export interface Reflection {
   wins: string;
   learned: string;
   grateful: string;
+  // Optional night-reflection prompts (Future Self alignment).
+  movedCloser?: string;
+  distracted?: string;
+  proud?: string;
+  improveTomorrow?: string;
 }
 
 export interface DayData {
@@ -87,7 +92,7 @@ export interface DayData {
   updatedAt: number;
 }
 
-export type ViewMode = 'dashboard' | 'month' | 'week' | 'agenda';
+export type ViewMode = 'dashboard' | 'month' | 'week' | 'agenda' | 'future';
 
 // ---- Habits ----
 export interface Habit {
@@ -102,10 +107,79 @@ export interface Habit {
 // Key format: `${habitId}:${date}` — presence in the record means "done".
 export type HabitLogs = Record<string, true>;
 
+// ---- Future Self system ----
+// Stored inside AppPrefs.futureSelf as a single JSON blob so it syncs through
+// the existing user_prefs row without new tables.
+
+export type MilestoneCategory =
+  | 'fitness' | 'financial' | 'business' | 'lifestyle' | 'skill' | 'personal' | 'other';
+
+export type MilestoneStatus = 'pending' | 'active' | 'done';
+
+export interface Milestone {
+  id: string;
+  title: string;
+  description?: string;
+  category: MilestoneCategory;
+  targetDate: DateKey;
+  status: MilestoneStatus;
+  progress: number; // 0–100
+  proofUrls?: string[];
+  createdAt: number;
+  completedAt?: number;
+}
+
+export interface IdentityStatement {
+  id: string;
+  text: string;
+  pinned?: boolean;
+  createdAt: number;
+}
+
+export type VisionItemType = 'image' | 'text';
+
+export interface VisionItem {
+  id: string;
+  type: VisionItemType;
+  url?: string;        // for images: Supabase Storage URL (or data: URL fallback)
+  text?: string;       // for text cards
+  label?: string;      // optional caption
+  // Position + size in % of the board (0–100). Lets the board scale
+  // responsively without losing the user's layout.
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotation?: number;
+  accent?: string;     // optional text-card color
+  addedAt: number;
+}
+
+export interface ProofMoment {
+  id: string;
+  title: string;
+  description?: string;
+  url?: string;             // image URL (optional — text-only proofs allowed)
+  category?: MilestoneCategory;
+  achievedOn: DateKey;
+  createdAt: number;
+}
+
+export interface FutureSelfData {
+  targetYear?: number;
+  identityName?: string;     // e.g. "Future Me", "Founder Rishil"
+  vision?: string;           // 1–2 sentence headline vision
+  visionItems: VisionItem[];
+  identityStatements: IdentityStatement[];
+  milestones: Milestone[];
+  proofs: ProofMoment[];
+}
+
 // ---- App preferences ----
 export type AccentTheme = 'purple' | 'blue' | 'emerald' | 'rose' | 'amber';
 
 export interface AppPrefs {
   accent: AccentTheme;
   defaultView: ViewMode;
+  futureSelf?: FutureSelfData;
 }
