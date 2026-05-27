@@ -1,0 +1,204 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  /* Default = purple */
+  --accent-100: 243 232 255;
+  --accent-200: 233 213 255;
+  --accent-300: 216 180 254;
+  --accent-400: 192 132 252;
+  --accent-500: 168 85 247;
+  --accent-600: 146 52 234;
+  --accent-700: 126 34 206;
+  --accent-800: 107 33 168;
+  --accent-900: 88 28 135;
+  --accent: rgb(var(--accent-600));
+  --accent-soft: rgb(var(--accent-600) / 0.18);
+}
+
+[data-theme='blue'] {
+  --accent-100: 219 234 254;
+  --accent-200: 191 219 254;
+  --accent-300: 147 197 253;
+  --accent-400: 96 165 250;
+  --accent-500: 59 130 246;
+  --accent-600: 37 99 235;
+  --accent-700: 29 78 216;
+  --accent-800: 30 64 175;
+  --accent-900: 30 58 138;
+}
+[data-theme='emerald'] {
+  --accent-100: 209 250 229;
+  --accent-200: 167 243 208;
+  --accent-300: 110 231 183;
+  --accent-400: 52 211 153;
+  --accent-500: 16 185 129;
+  --accent-600: 5 150 105;
+  --accent-700: 4 120 87;
+  --accent-800: 6 95 70;
+  --accent-900: 6 78 59;
+}
+[data-theme='rose'] {
+  --accent-100: 255 228 230;
+  --accent-200: 254 205 211;
+  --accent-300: 253 164 175;
+  --accent-400: 251 113 133;
+  --accent-500: 244 63 94;
+  --accent-600: 225 29 72;
+  --accent-700: 190 18 60;
+  --accent-800: 159 18 57;
+  --accent-900: 136 19 55;
+}
+[data-theme='amber'] {
+  --accent-100: 254 243 199;
+  --accent-200: 253 230 138;
+  --accent-300: 252 211 77;
+  --accent-400: 251 191 36;
+  --accent-500: 245 158 11;
+  --accent-600: 217 119 6;
+  --accent-700: 180 83 9;
+  --accent-800: 146 64 14;
+  --accent-900: 120 53 15;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  @apply bg-ink-950 text-ink-100 font-sans antialiased;
+  background-image:
+    radial-gradient(1200px 600px at 0% -10%, rgb(var(--accent-600) / 0.10), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(var(--accent-500) / 0.08), transparent 55%),
+    radial-gradient(700px 700px at 50% 120%, rgb(var(--accent-700) / 0.07), transparent 60%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv02','cv03','cv04','cv11';
+  transition: background-image .5s ease;
+}
+
+/* ----- Scrollbar ----- */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.06);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); background-clip: padding-box; }
+
+/* ----- Glass utility ----- */
+@layer components {
+  .glass {
+    @apply bg-white/[0.03] backdrop-blur-xl border border-white/[0.06];
+  }
+  .glass-strong {
+    @apply bg-ink-900/70 backdrop-blur-2xl border border-white/[0.08];
+  }
+  .card {
+    @apply glass rounded-2xl shadow-soft;
+  }
+  .btn {
+    @apply inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium
+           transition-all duration-200 ease-out select-none;
+  }
+  .btn-ghost { @apply btn text-ink-200 hover:bg-white/5; }
+  .btn-primary {
+    @apply btn text-white bg-gradient-to-b from-accent-500 to-accent-700
+           hover:from-accent-400 hover:to-accent-600 shadow-glow;
+  }
+  .btn-soft {
+    @apply btn bg-white/5 hover:bg-white/10 text-ink-100 border border-white/5;
+  }
+  .input {
+    @apply w-full rounded-xl bg-white/[0.04] border border-white/[0.06]
+           px-3.5 py-2.5 text-sm placeholder:text-ink-400
+           focus:outline-none focus:border-accent-500/60 focus:bg-white/[0.06]
+           transition-all duration-200;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium
+           bg-white/5 border border-white/5 text-ink-200;
+  }
+  .ring-focus { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/50; }
+}
+
+/* ----- TipTap editor ----- */
+.tiptap {
+  @apply text-ink-100 leading-relaxed text-[15px];
+  outline: none;
+}
+.tiptap p { margin: 0.4em 0; }
+.tiptap h1 { @apply text-2xl font-semibold mt-4 mb-2; }
+.tiptap h2 { @apply text-xl font-semibold mt-4 mb-2; }
+.tiptap h3 { @apply text-lg font-semibold mt-3 mb-1.5; }
+.tiptap ul { list-style: disc; padding-left: 1.25rem; margin: 0.4em 0; }
+.tiptap ol { list-style: decimal; padding-left: 1.25rem; margin: 0.4em 0; }
+.tiptap blockquote {
+  @apply border-l-2 border-accent-500/60 pl-3 my-3 text-ink-200 italic;
+}
+.tiptap code {
+  @apply bg-white/5 rounded px-1 py-0.5 text-[13px] font-mono text-accent-300;
+}
+.tiptap pre {
+  @apply bg-ink-900/80 rounded-xl p-3 my-3 border border-white/5 overflow-x-auto;
+}
+.tiptap pre code { @apply bg-transparent p-0 text-ink-100; }
+.tiptap mark { @apply bg-accent-500/30 text-accent-100 rounded px-0.5; }
+.tiptap ul[data-type='taskList'] { list-style: none; padding: 0; }
+.tiptap ul[data-type='taskList'] li {
+  @apply flex items-start gap-2 my-1;
+}
+.tiptap ul[data-type='taskList'] li > label { @apply mt-1 flex items-center; }
+.tiptap ul[data-type='taskList'] input[type='checkbox'] {
+  appearance: none;
+  width: 16px; height: 16px;
+  border: 1.5px solid rgba(255,255,255,0.2);
+  border-radius: 5px;
+  background: rgba(255,255,255,0.04);
+  cursor: pointer;
+  transition: all .15s ease;
+  display: inline-grid;
+  place-content: center;
+}
+.tiptap ul[data-type='taskList'] input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tiptap ul[data-type='taskList'] input[type='checkbox']:checked::after {
+  content: '';
+  width: 8px; height: 8px;
+  background: #fff;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+.tiptap ul[data-type='taskList'] li[data-checked='true'] > div > p { @apply line-through text-ink-300; }
+.tiptap .is-editor-empty:first-child::before {
+  color: rgba(199,199,217,0.35);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ----- Selection ----- */
+::selection { background: rgb(var(--accent-600) / 0.45); color: #fff; }
+
+/* ----- kbd ----- */
+kbd {
+  @apply inline-flex items-center justify-center min-w-[20px] h-5 px-1.5
+         rounded-md bg-white/5 border border-white/10 text-[10px] font-medium
+         text-ink-200 font-sans;
+}
+
+/* ----- Range slider thumb (accent-themed) ----- */
+input[type='range'] { accent-color: rgb(var(--accent-500)); }
+
+/* ----- Subtle entry ----- */
+.fade-enter { animation: fadeIn .2s ease-out both; }
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+
+/* ----- Calendar cell dot indicator ----- */
+.dot { @apply inline-block w-1.5 h-1.5 rounded-full; }
