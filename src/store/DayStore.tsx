@@ -10,6 +10,8 @@ import {
 } from 'react';
 import type { AccentTheme, AppPrefs, DateKey, DayData, Habit, HabitLogs, ViewMode } from '@/types';
 import { storage } from '@/lib/storage';
+import { supabase, supabaseEnabled } from '@/lib/supabase';
+import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
 
 function emptyDay(date: DateKey): DayData {
@@ -67,6 +69,9 @@ interface Ctx {
   prefs: AppPrefs;
   setAccent: (a: AccentTheme) => void;
   setDefaultView: (v: ViewMode) => void;
+
+  // Sync status
+  syncing: boolean;
 }
 
 const DayCtx = createContext<Ctx | null>(null);
@@ -78,17 +83,21 @@ const DEFAULT_HABITS: Habit[] = [
 ];
 
 export function DayStoreProvider({ children }: { children: ReactNode }) {
-  const [days, setDays] = useState<Record<DateKey, DayData>>(() => storage.loadAll());
+  const [days, setDays] = useState<Record<DateKey, DayData>>(() => storage.loadAllDays());
   const [habits, setHabits] = useState<Habit[]>(() => {
     const stored = storage.loadHabits();
     if (stored.length === 0) {
-      storage.saveHabits(DEFAULT_HABITS);
+      // Seed defaults locally only — cloud sync (if any) will overwrite once
+      // hydrated. We don't push these defaults to the cloud because the user
+      // may have intentionally cleared them on another device.
+      storage.primeHabitsLocal(DEFAULT_HABITS);
       return DEFAULT_HABITS;
     }
     return stored;
   });
   const [habitLogs, setHabitLogs] = useState<HabitLogs>(() => storage.loadHabitLogs());
   const [prefs, setPrefs] = useState<AppPrefs>(() => storage.loadPrefs());
+  const [syncing, setSyncing] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState<DateKey>(dkey(new Date()));
   const [viewMode, setViewMode] = useState<ViewMode>(prefs.defaultView);
@@ -104,12 +113,80 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     document.documentElement.setAttribute('data-theme', prefs.accent);
   }, [prefs.accent]);
 
-  // Cloud hydrate on mount (no-op when Supabase unset).
-  useEffect(() => {
-    storage.hydrateFromCloud().then((cache) => setDays({ ...cache }));
+  // ---------------------------------------------------------------------------
+  // Cloud hydration — runs whenever the auth state changes (login, logout).
+  // ---------------------------------------------------------------------------
+  const hydrateAll = useCallback(async () => {
+    if (!supabaseEnabled) return;
+    setSyncing(true);
+    try {
+      const [d, h, hl, p] = await Promise.all([
+        storage.hydrateDaysFromCloud(),
+        storage.hydrateHabitsFromCloud(),
+        storage.hydrateHabitLogsFromCloud(),
+        storage.hydratePrefsFromCloud(),
+      ]);
+      setDays(d);
+      setHabits(h.length ? h : DEFAULT_HABITS);
+      setHabitLogs(hl);
+      setPrefs(p);
+    } finally {
+      setSyncing(false);
+    }
   }, []);
 
-  // ---- Day persistence (debounced + batched) ----
+  useEffect(() => {
+    // Initial hydrate (handles the case where a valid session already exists).
+    hydrateAll();
+    // Re-hydrate on every auth-state transition.
+    const unsub = onAuthStateChange((session) => {
+      if (session) {
+        hydrateAll();
+      } else {
+        // Signed out — wipe in-memory state to defaults. Storage layer
+        // already cleared the localStorage caches via setCurrentUser(null).
+        setDays({});
+        setHabits(DEFAULT_HABITS);
+        setHabitLogs({});
+        setPrefs({ accent: 'purple', defaultView: 'dashboard' });
+      }
+    });
+    return unsub;
+  }, [hydrateAll]);
+
+  // ---------------------------------------------------------------------------
+  // Realtime subscription — push updates from other devices instantly.
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (!supabaseEnabled || !supabase) return;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const unsub = onAuthStateChange((session) => {
+      // Tear down any previous channel.
+      if (channel) {
+        supabase!.removeChannel(channel);
+        channel = null;
+      }
+      if (!session) return;
+      const uid = session.user.id;
+      channel = supabase!
+        .channel(`lifeos-${uid}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'days',       filter: `user_id=eq.${uid}` }, () => storage.hydrateDaysFromCloud().then(setDays))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'habits',     filter: `user_id=eq.${uid}` }, () => storage.hydrateHabitsFromCloud().then((h) => setHabits(h.length ? h : DEFAULT_HABITS)))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'habit_logs', filter: `user_id=eq.${uid}` }, () => storage.hydrateHabitLogsFromCloud().then(setHabitLogs))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'user_prefs', filter: `user_id=eq.${uid}` }, () => storage.hydratePrefsFromCloud().then(setPrefs))
+        .subscribe();
+    });
+
+    return () => {
+      if (channel && supabase) supabase.removeChannel(channel);
+      unsub();
+    };
+  }, []);
+
+  // ---------------------------------------------------------------------------
+  // Day persistence (debounced + batched).
+  // ---------------------------------------------------------------------------
   const pendingRef = useRef<Map<DateKey, DayData>>(new Map());
   const flushTimer = useRef<number | null>(null);
   const flush = useCallback(() => {
@@ -144,36 +221,35 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const closeWorkspace = useCallback(() => setWorkspaceOpen(false), []);
 
-  // ---- Habits ----
-  const persistHabits = useCallback((next: Habit[]) => {
-    setHabits(next);
-    storage.saveHabits(next);
-  }, []);
-  const persistLogs = useCallback((next: HabitLogs) => {
-    setHabitLogs(next);
-    storage.saveHabitLogs(next);
-  }, []);
-
+  // ---------------------------------------------------------------------------
+  // Habits — each mutation writes through storage (local + cloud).
+  // ---------------------------------------------------------------------------
   const addHabit = useCallback<Ctx['addHabit']>((h) => {
     const newHabit: Habit = {
       ...h,
       id: `h-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       createdAt: Date.now(),
     };
-    persistHabits([...habits, newHabit]);
-  }, [habits, persistHabits]);
+    storage.saveHabit(newHabit);
+    setHabits((prev) => [...prev, newHabit]);
+  }, []);
 
   const removeHabit = useCallback<Ctx['removeHabit']>((id) => {
-    persistHabits(habits.filter((h) => h.id !== id));
-  }, [habits, persistHabits]);
+    storage.deleteHabit(id);
+    setHabits((prev) => prev.filter((h) => h.id !== id));
+  }, []);
 
   const toggleHabit = useCallback<Ctx['toggleHabit']>((habitId, date) => {
     const key = `${habitId}:${date}`;
-    const next = { ...habitLogs };
-    if (next[key]) delete next[key];
-    else next[key] = true;
-    persistLogs(next);
-  }, [habitLogs, persistLogs]);
+    setHabitLogs((prev) => {
+      const willBeDone = !prev[key];
+      storage.setHabitLog(habitId, date, willBeDone);
+      const next = { ...prev };
+      if (willBeDone) next[key] = true;
+      else delete next[key];
+      return next;
+    });
+  }, []);
 
   const isHabitDone = useCallback<Ctx['isHabitDone']>(
     (habitId, date) => Boolean(habitLogs[`${habitId}:${date}`]),
@@ -184,10 +260,8 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     (habitId, anchor) => {
       const todayKey = anchor ?? dkey(new Date());
       const cursor = new Date(todayKey);
-      // If today isn't done yet, count from yesterday (streak preserved).
       if (!habitLogs[`${habitId}:${dkey(cursor)}`]) cursor.setDate(cursor.getDate() - 1);
       let streak = 0;
-      // Cap iterations defensively at ~10 years.
       for (let i = 0; i < 3650; i++) {
         if (habitLogs[`${habitId}:${dkey(cursor)}`]) {
           streak++;
@@ -199,12 +273,16 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     [habitLogs],
   );
 
-  // ---- Focus minute tracking ----
+  // ---------------------------------------------------------------------------
+  // Focus minutes
+  // ---------------------------------------------------------------------------
   const addFocusMinutes = useCallback<Ctx['addFocusMinutes']>((date, mins) => {
     updateDay(date, (d) => ({ ...d, focusMinutes: (d.focusMinutes ?? 0) + mins }));
   }, [updateDay]);
 
-  // ---- Prefs ----
+  // ---------------------------------------------------------------------------
+  // Prefs — each setter pushes through storage (local + cloud).
+  // ---------------------------------------------------------------------------
   const setAccent = useCallback<Ctx['setAccent']>((a) => {
     const next = { ...prefs, accent: a };
     setPrefs(next);
@@ -217,7 +295,9 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     storage.savePrefs(next);
   }, [prefs]);
 
-  // ---- Global keyboard shortcuts ----
+  // ---------------------------------------------------------------------------
+  // Global keyboard shortcuts
+  // ---------------------------------------------------------------------------
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tgt = e.target as HTMLElement | null;
@@ -234,7 +314,6 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
       } else if (!inField && e.key === '?') {
         e.preventDefault(); setShortcutsOpen((v) => !v);
       } else if (!inField && e.key.toLowerCase() === 't') {
-        // Today
         const k = dkey(new Date());
         setSelectedDate(k);
       } else if (e.key === 'Escape') {
@@ -260,11 +339,12 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
     addFocusMinutes,
     prefs, setAccent, setDefaultView,
+    syncing,
   }), [
     days, selectedDate, getDay, updateDay, viewMode, workspaceOpen, openWorkspace, closeWorkspace,
     searchOpen, quickOpen, shortcutsOpen, weeklyReviewOpen, focusOpen,
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
-    addFocusMinutes, prefs, setAccent, setDefaultView,
+    addFocusMinutes, prefs, setAccent, setDefaultView, syncing,
   ]);
 
   return <DayCtx.Provider value={value}>{children}</DayCtx.Provider>;

@@ -5,6 +5,7 @@ import { useDayStore } from '@/store/DayStore';
 import { dkey } from '@/lib/date';
 import { CheckSquare, FileText, Link2, Tag, ImageIcon, X } from 'lucide-react';
 import { cn, fileToDataUrl } from '@/lib/utils';
+import { storage } from '@/lib/storage';
 import { STICKERS } from '@/lib/stickers';
 
 type Mode = 'note' | 'task' | 'link' | 'sticker' | 'image';
@@ -69,16 +70,36 @@ export function QuickCapture() {
 
   async function onFiles(files: FileList | null) {
     if (!files) return;
-    const items = await Promise.all(Array.from(files).map(async (f) => ({
-      id: nanoid(),
-      kind: f.type.startsWith('video/') ? 'video' as const : f.type === 'application/pdf' ? 'pdf' as const : 'image' as const,
-      name: f.name,
-      url: await fileToDataUrl(f),
-      dataUrl: await fileToDataUrl(f),
-      size: f.size,
-      mime: f.type,
-      addedAt: Date.now(),
-    })));
+    const items = await Promise.all(Array.from(files).map(async (f) => {
+      const kind = f.type.startsWith('video/')
+        ? 'video' as const
+        : f.type === 'application/pdf'
+        ? 'pdf' as const
+        : 'image' as const;
+      const cloudUrl = await storage.uploadMedia(f);
+      if (cloudUrl) {
+        return {
+          id: nanoid(),
+          kind,
+          name: f.name,
+          url: cloudUrl,
+          size: f.size,
+          mime: f.type,
+          addedAt: Date.now(),
+        };
+      }
+      const dataUrl = await fileToDataUrl(f);
+      return {
+        id: nanoid(),
+        kind,
+        name: f.name,
+        url: dataUrl,
+        dataUrl,
+        size: f.size,
+        mime: f.type,
+        addedAt: Date.now(),
+      };
+    }));
     updateDay(target, (d) => ({ ...d, media: [...items, ...d.media] }));
     setQuickOpen(false);
   }

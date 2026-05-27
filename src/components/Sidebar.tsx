@@ -1,18 +1,27 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDayStore } from '@/store/DayStore';
 import { MiniCalendar } from './MiniCalendar';
 import { stickerById, STICKERS } from '@/lib/stickers';
 import { fromKey, fmtShortDate, dkey } from '@/lib/date';
 import {
-  Pin, Heart, Image as ImageIcon, FileText, Sparkles, Filter, Circle, Flame, BarChart3,
+  Pin, Heart, Image as ImageIcon, FileText, Sparkles, Filter, Circle, Flame, BarChart3, LogOut, Cloud, CloudOff,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { supabaseEnabled } from '@/lib/supabase';
+import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const {
-    days, openWorkspace, habits, streakFor, setWeeklyReviewOpen,
+    days, openWorkspace, habits, streakFor, setWeeklyReviewOpen, syncing,
   } = useDayStore();
   const [filter, setFilter] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!supabaseEnabled) return;
+    getCurrentSession().then((s) => setEmail(s?.user?.email ?? null));
+    return onAuthStateChange((s) => setEmail(s?.user?.email ?? null));
+  }, []);
 
   const dayList = useMemo(() => Object.values(days), [days]);
   const today = dkey(new Date());
@@ -172,9 +181,43 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </section>
 
-      <div className="mt-auto pt-4 text-[10px] text-ink-400 flex items-center gap-1.5">
-        <Circle size={6} className="fill-accent-500 text-accent-500" />
-        Private · local-first · auto-saves
+      <div className="mt-auto pt-4 space-y-2">
+        {supabaseEnabled && email && (
+          <div className="p-2.5 rounded-xl bg-white/[0.025] border border-white/[0.05] flex items-center gap-2">
+            <div className="size-7 rounded-lg bg-accent-500/15 grid place-items-center text-[11px] font-semibold text-accent-200 uppercase shrink-0">
+              {email[0]}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[11px] text-ink-100 truncate">{email}</div>
+              <div className="text-[9px] text-ink-400 flex items-center gap-1">
+                {syncing ? (
+                  <><Cloud size={9} className="animate-pulse text-accent-400" /> syncing…</>
+                ) : (
+                  <><Cloud size={9} className="text-accent-400" /> synced</>
+                )}
+              </div>
+            </div>
+            <button
+              onClick={async () => {
+                if (!confirm('Sign out from this device?')) return;
+                await signOut();
+                onNavigate?.();
+              }}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-ink-300 hover:text-white transition shrink-0"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={13} />
+            </button>
+          </div>
+        )}
+        <div className="text-[10px] text-ink-400 flex items-center gap-1.5 px-1">
+          {supabaseEnabled ? (
+            <><Cloud size={9} className="text-accent-400" /> Cloud sync · end-to-end private</>
+          ) : (
+            <><CloudOff size={9} /> Local-only · no cloud configured</>
+          )}
+        </div>
       </div>
     </div>
   );

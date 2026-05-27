@@ -5,6 +5,7 @@ import { useDayStore } from '@/store/DayStore';
 import type { MediaItem, MediaKind } from '@/types';
 import { UploadCloud, X, FileText, Play, ImageIcon } from 'lucide-react';
 import { fileToDataUrl, formatBytes, cn } from '@/lib/utils';
+import { storage } from '@/lib/storage';
 
 function kindFor(file: File): MediaKind {
   if (file.type.startsWith('image/')) return 'image';
@@ -30,17 +31,31 @@ export function MediaPanel() {
       for (let i = 0; i < arr.length; i++) {
         const f = arr[i];
         const kind = kindFor(f);
-        const dataUrl = await fileToDataUrl(f);
-        items.push({
-          id: nanoid(),
-          kind,
-          name: f.name,
-          url: dataUrl,
-          dataUrl,
-          size: f.size,
-          mime: f.type,
-          addedAt: Date.now(),
-        });
+        // Try cloud upload first — falls back to inline base64 if offline / not signed in.
+        const cloudUrl = await storage.uploadMedia(f);
+        if (cloudUrl) {
+          items.push({
+            id: nanoid(),
+            kind,
+            name: f.name,
+            url: cloudUrl,
+            size: f.size,
+            mime: f.type,
+            addedAt: Date.now(),
+          });
+        } else {
+          const dataUrl = await fileToDataUrl(f);
+          items.push({
+            id: nanoid(),
+            kind,
+            name: f.name,
+            url: dataUrl,
+            dataUrl,
+            size: f.size,
+            mime: f.type,
+            addedAt: Date.now(),
+          });
+        }
         setProgress(Math.round(((i + 1) / arr.length) * 100));
       }
       updateDay(selectedDate, (d) => ({ ...d, media: [...items, ...d.media] }));
@@ -50,6 +65,11 @@ export function MediaPanel() {
   );
 
   function remove(id: string) {
+    const item = day.media.find((m) => m.id === id);
+    if (item && item.url.startsWith('http')) {
+      // Best-effort cloud cleanup; fire-and-forget.
+      storage.deleteMediaByUrl(item.url);
+    }
     updateDay(selectedDate, (d) => ({ ...d, media: d.media.filter((m) => m.id !== id) }));
   }
 
