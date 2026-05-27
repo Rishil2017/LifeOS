@@ -1,4 +1,4 @@
-# Life OS — Personal Calendar
+# Life OS — Personal Calendar.
 
 A premium, single-user "Life Operating System": calendar + journal + daily planner in one elegant dark-themed web app. Click any day to open a full workspace with rich-text notes, tasks, targets, media, links, stickers, mood, and a timeline. Everything auto-saves.
 
