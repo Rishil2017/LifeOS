@@ -72,38 +72,54 @@ export function PersonalizeModal({
             className="fixed inset-0 z-[58] bg-black/65 backdrop-blur-sm"
             onClick={onClose}
           />
+          {/*
+            Layout strategy: the *outer* fixed layer is the scroll container.
+            The inner flex wrapper is `min-h-full items-start` so the modal
+            always pins to the top — meaning its header + tabs are reachable
+            on every viewport, and if the body is taller than the viewport
+            the user simply scrolls the page itself.
+
+            Sticky `top-0` on the header/tabs keeps them in view as that
+            outer scroll progresses, so the Wallpaper tab is always one
+            click away.
+          */}
           <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.97 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-[59] grid place-items-center p-3 sm:p-4 pointer-events-none"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[59] overflow-y-auto pointer-events-none"
           >
-            <div className="card bg-ink-900/95 border-white/10 shadow-panel w-full max-w-[720px] pointer-events-auto overflow-hidden max-h-[92dvh] sm:max-h-[88vh] flex flex-col">
-              {/* Header (sticky inside flex container) */}
-              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-b border-white/[0.06] flex items-center gap-3">
-                <Palette size={16} className="text-accent-400 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[10px] uppercase tracking-[0.22em] text-accent-300/80">Personalize</div>
-                  <div className="text-base sm:text-lg font-medium truncate">Theme & background</div>
+            <div className="flex min-h-full items-start sm:items-center justify-center p-3 sm:p-6">
+              <motion.div
+                initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 16, scale: 0.97 }}
+                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                className="card bg-ink-900/95 border-white/10 shadow-panel w-full max-w-[720px] pointer-events-auto my-2 sm:my-0"
+              >
+                {/* Header — sticks to top of the scrollable outer layer */}
+                <div className="sticky top-0 z-10 rounded-t-2xl bg-ink-900/95 backdrop-blur-xl px-5 sm:px-6 py-3.5 border-b border-white/[0.06] flex items-center gap-3">
+                  <Palette size={16} className="text-accent-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[10px] uppercase tracking-[0.22em] text-accent-300/80">Personalize</div>
+                    <div className="text-base sm:text-lg font-medium truncate">Theme & background</div>
+                  </div>
+                  <button
+                    onClick={onClose}
+                    className="ml-auto p-2 rounded-lg hover:bg-white/10 shrink-0"
+                    aria-label="Close"
+                  ><X size={18} /></button>
                 </div>
-                <button
-                  onClick={onClose}
-                  className="ml-auto p-2 rounded-lg hover:bg-white/10 shrink-0"
-                  aria-label="Close"
-                ><X size={18} /></button>
-              </div>
 
-              {/* Tabs (also non-scrolling) */}
-              <div className="shrink-0 px-5 sm:px-6 pt-2 flex items-center gap-1 border-b border-white/[0.04]">
-                <TabBtn active={section === 'accent'} onClick={() => setSection('accent')} icon={<Palette size={13} />}>Accent</TabBtn>
-                <TabBtn active={section === 'wallpaper'} onClick={() => setSection('wallpaper')} icon={<ImageIcon size={13} />}>Wallpaper</TabBtn>
-              </div>
+                {/* Tabs — also stick so users always see both Accent + Wallpaper */}
+                <div className="sticky top-[60px] z-10 bg-ink-900/95 backdrop-blur-xl px-5 sm:px-6 pt-2 flex items-center gap-1 border-b border-white/[0.04]">
+                  <TabBtn active={section === 'accent'} onClick={() => setSection('accent')} icon={<Palette size={13} />}>Accent</TabBtn>
+                  <TabBtn active={section === 'wallpaper'} onClick={() => setSection('wallpaper')} icon={<ImageIcon size={13} />}>Wallpaper</TabBtn>
+                </div>
 
-              {/* Scrollable content area — `min-h-0` is the critical bit that
-                  lets `flex-1` actually shrink so `overflow-y-auto` can scroll
-                  instead of pushing the modal beyond the viewport. */}
-              <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
+                {/* Content — no internal scroll; the outer container scrolls */}
+                <div className="p-5 sm:p-6 space-y-5">
                 {section === 'accent' && (
                   <div className="space-y-5">
                     {/* Mode toggle */}
@@ -302,6 +318,7 @@ export function PersonalizeModal({
                   </div>
                 )}
               </div>
+              </motion.div>
             </div>
           </motion.div>
         </>
