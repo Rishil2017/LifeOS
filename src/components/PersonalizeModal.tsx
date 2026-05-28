@@ -77,30 +77,33 @@ export function PersonalizeModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed inset-0 z-[59] grid place-items-center p-4 pointer-events-none"
+            className="fixed inset-0 z-[59] grid place-items-center p-3 sm:p-4 pointer-events-none"
           >
-            <div className="card bg-ink-900/95 border-white/10 shadow-panel w-full max-w-[720px] pointer-events-auto overflow-hidden max-h-[88vh] flex flex-col">
-              {/* Header */}
-              <div className="px-6 py-4 border-b border-white/[0.06] flex items-center gap-3">
-                <Palette size={16} className="text-accent-400" />
-                <div>
+            <div className="card bg-ink-900/95 border-white/10 shadow-panel w-full max-w-[720px] pointer-events-auto overflow-hidden max-h-[92dvh] sm:max-h-[88vh] flex flex-col">
+              {/* Header (sticky inside flex container) */}
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-b border-white/[0.06] flex items-center gap-3">
+                <Palette size={16} className="text-accent-400 shrink-0" />
+                <div className="min-w-0">
                   <div className="text-[10px] uppercase tracking-[0.22em] text-accent-300/80">Personalize</div>
-                  <div className="text-lg font-medium">Theme & background</div>
+                  <div className="text-base sm:text-lg font-medium truncate">Theme & background</div>
                 </div>
                 <button
                   onClick={onClose}
-                  className="ml-auto p-2 rounded-lg hover:bg-white/10"
+                  className="ml-auto p-2 rounded-lg hover:bg-white/10 shrink-0"
                   aria-label="Close"
                 ><X size={18} /></button>
               </div>
 
-              {/* Tabs */}
-              <div className="px-6 pt-3 flex items-center gap-1 border-b border-white/[0.04]">
+              {/* Tabs (also non-scrolling) */}
+              <div className="shrink-0 px-5 sm:px-6 pt-2 flex items-center gap-1 border-b border-white/[0.04]">
                 <TabBtn active={section === 'accent'} onClick={() => setSection('accent')} icon={<Palette size={13} />}>Accent</TabBtn>
                 <TabBtn active={section === 'wallpaper'} onClick={() => setSection('wallpaper')} icon={<ImageIcon size={13} />}>Wallpaper</TabBtn>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {/* Scrollable content area — `min-h-0` is the critical bit that
+                  lets `flex-1` actually shrink so `overflow-y-auto` can scroll
+                  instead of pushing the modal beyond the viewport. */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
                 {section === 'accent' && (
                   <div className="space-y-5">
                     {/* Mode toggle */}
