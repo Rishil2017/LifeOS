@@ -9,13 +9,17 @@ import {
   type ReactNode,
 } from 'react';
 import type {
-  AccentTheme, AppPrefs, DateKey, DayData, FutureSelfData,
-  Habit, HabitLogs, IdentityStatement, Milestone, ProofMoment, VisionItem, ViewMode,
+  AccentTheme, AppPrefs, CustomAccent, DateKey, DayData, FutureSelfData,
+  Habit, HabitLogs, Milestone, ProofMoment, VisionItem, ViewMode, WallpaperConfig,
 } from '@/types';
 import { storage } from '@/lib/storage';
 import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
+import {
+  applyAccentPalette, clearAccentOverrides,
+  generateSolidPalette, generateGradientPalette, isValidHex,
+} from '@/lib/colorMath';
 
 function emptyDay(date: DateKey): DayData {
   return {
@@ -72,6 +76,8 @@ interface Ctx {
   prefs: AppPrefs;
   setAccent: (a: AccentTheme) => void;
   setDefaultView: (v: ViewMode) => void;
+  setCustomAccent: (c: CustomAccent) => void;
+  setWallpaper: (w: WallpaperConfig) => void;
 
   // Future Self
   futureSelf: FutureSelfData;
@@ -146,9 +152,24 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   const [lockInOpen, setLockInOpen] = useState(false);
 
   // Apply accent theme to the root element whenever it changes.
+  // - Preset themes: just flip [data-theme] so the CSS block wins, and clear
+  //   any leftover inline --accent-* overrides.
+  // - 'custom': compute the palette from prefs.customAccent and set the vars
+  //   inline (inline wins over the attribute selector).
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', prefs.accent);
-  }, [prefs.accent]);
+    const root = document.documentElement;
+    if (prefs.accent === 'custom' && prefs.customAccent) {
+      const c = prefs.customAccent;
+      const palette = c.mode === 'gradient' && c.color2 && isValidHex(c.color2)
+        ? generateGradientPalette(c.color1, c.color2)
+        : generateSolidPalette(c.color1);
+      applyAccentPalette(palette);
+      root.setAttribute('data-theme', 'custom');
+    } else {
+      clearAccentOverrides();
+      root.setAttribute('data-theme', prefs.accent);
+    }
+  }, [prefs.accent, prefs.customAccent]);
 
   // ---------------------------------------------------------------------------
   // Cloud hydration — runs whenever the auth state changes (login, logout).
@@ -332,6 +353,18 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     storage.savePrefs(next);
   }, [prefs]);
 
+  const setCustomAccent = useCallback<Ctx['setCustomAccent']>((c) => {
+    const next = { ...prefs, accent: 'custom' as AccentTheme, customAccent: c };
+    setPrefs(next);
+    storage.savePrefs(next);
+  }, [prefs]);
+
+  const setWallpaper = useCallback<Ctx['setWallpaper']>((w) => {
+    const next = { ...prefs, wallpaper: w };
+    setPrefs(next);
+    storage.savePrefs(next);
+  }, [prefs]);
+
   // ---------------------------------------------------------------------------
   // Future Self — all mutations go through prefs so they piggyback on the
   // existing user_prefs row sync (local + cloud + realtime).
@@ -510,7 +543,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     focusOpen, setFocusOpen,
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
     addFocusMinutes,
-    prefs, setAccent, setDefaultView,
+    prefs, setAccent, setDefaultView, setCustomAccent, setWallpaper,
     futureSelf, updateFutureSelf,
     addIdentityStatement, removeIdentityStatement, toggleIdentityPin,
     addMilestone, updateMilestone, removeMilestone,
@@ -523,7 +556,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     days, selectedDate, getDay, updateDay, viewMode, workspaceOpen, openWorkspace, closeWorkspace,
     searchOpen, quickOpen, shortcutsOpen, weeklyReviewOpen, focusOpen,
     habits, habitLogs, addHabit, removeHabit, toggleHabit, isHabitDone, streakFor,
-    addFocusMinutes, prefs, setAccent, setDefaultView,
+    addFocusMinutes, prefs, setAccent, setDefaultView, setCustomAccent, setWallpaper,
     futureSelf, updateFutureSelf,
     addIdentityStatement, removeIdentityStatement, toggleIdentityPin,
     addMilestone, updateMilestone, removeMilestone,

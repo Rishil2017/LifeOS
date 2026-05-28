@@ -17,6 +17,7 @@ import { WeeklyReview } from './WeeklyReview';
 import { FocusMode } from './focus/FocusMode';
 import { FocusPill } from './focus/FocusPill';
 import { FloatingAddButton } from './FloatingAddButton';
+import { Wallpaper } from './Wallpaper';
 import { useDayStore } from '@/store/DayStore';
 import { Menu } from 'lucide-react';
 
@@ -26,6 +27,7 @@ export function AppShell() {
 
   return (
     <div className="relative h-full w-full overflow-hidden">
+      <Wallpaper />
       <div className="flex h-full">
         <aside className="hidden md:flex md:w-[280px] lg:w-[300px] shrink-0 border-r border-white/[0.04]">
           <Sidebar />

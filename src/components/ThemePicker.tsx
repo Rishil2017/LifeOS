@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Palette } from 'lucide-react';
+import { Palette, Sliders } from 'lucide-react';
 import { useDayStore } from '@/store/DayStore';
 import type { AccentTheme } from '@/types';
 import { cn } from '@/lib/utils';
+import { PersonalizeModal } from './PersonalizeModal';
 
 /**
  * `preview` accepts any CSS `background` value — solid hex for monochrome
@@ -33,6 +34,7 @@ const THEMES: ThemeEntry[] = [
 export function ThemePicker() {
   const { prefs, setAccent } = useDayStore();
   const [open, setOpen] = useState(false);
+  const [personalizeOpen, setPersonalizeOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -96,9 +98,50 @@ export function ThemePicker() {
                 </button>
               );
             })}
+
+            {/* Custom accent option */}
+            <button
+              onClick={() => { setAccent('custom'); setOpen(false); }}
+              className={cn(
+                'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm transition group',
+                prefs.accent === 'custom' ? 'bg-white/5' : 'hover:bg-white/[0.04]',
+              )}
+            >
+              <span
+                className="size-5 rounded-full shrink-0"
+                style={{
+                  background: prefs.customAccent
+                    ? prefs.customAccent.mode === 'gradient' && prefs.customAccent.color2
+                      ? `linear-gradient(135deg, ${prefs.customAccent.color1}, ${prefs.customAccent.color2})`
+                      : prefs.customAccent.color1
+                    : 'conic-gradient(from 0deg, #f43f5e, #f59e0b, #10b981, #06b6d4, #6366f1, #a855f7, #f43f5e)',
+                  boxShadow: '0 0 0 1.5px rgba(255,255,255,0.10), 0 2px 6px rgba(0,0,0,0.35)',
+                }}
+              />
+              <span className="flex-1 text-left text-ink-100">
+                {prefs.customAccent ? 'Your custom' : 'Custom…'}
+              </span>
+              {prefs.accent === 'custom' && (
+                <span className="size-1.5 rounded-full bg-accent-400 shadow-glow" />
+              )}
+            </button>
+
+            {/* Footer — opens Personalize modal */}
+            <div className="mt-1 pt-1.5 border-t border-white/[0.05]">
+              <button
+                onClick={() => { setPersonalizeOpen(true); setOpen(false); }}
+                className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm text-ink-200 hover:bg-white/[0.04] hover:text-white transition"
+              >
+                <Sliders size={13} className="text-accent-400" />
+                <span className="flex-1 text-left">Personalize…</span>
+                <span className="text-[9px] uppercase tracking-wider text-ink-400">colour · bg</span>
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      <PersonalizeModal open={personalizeOpen} onClose={() => setPersonalizeOpen(false)} />
     </div>
   );
 }

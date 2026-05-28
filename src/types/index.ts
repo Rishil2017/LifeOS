@@ -178,10 +178,35 @@ export interface FutureSelfData {
 // ---- App preferences ----
 export type AccentTheme =
   | 'purple' | 'blue' | 'emerald' | 'rose' | 'amber'
-  | 'sunset' | 'aurora' | 'midnight' | 'crimson' | 'stealth';
+  | 'sunset' | 'aurora' | 'midnight' | 'crimson' | 'stealth'
+  | 'custom';
+
+export interface CustomAccent {
+  mode: 'solid' | 'gradient';
+  color1: string;        // hex, e.g. "#a855f7"
+  color2?: string;       // hex, only when mode === 'gradient'
+}
+
+export type WallpaperType =
+  | 'default'   // existing accent radial blobs
+  | 'noir'      // pure deep dark, no accent wash
+  | 'mesh'      // multi-color mesh gradient (uses accent)
+  | 'aurora'    // flowing color streams
+  | 'grid'      // subtle dot grid
+  | 'stars'     // radial starfield
+  | 'custom';   // user-uploaded image
+
+export interface WallpaperConfig {
+  type: WallpaperType;
+  customUrl?: string;    // when type === 'custom'
+  dim: number;           // 0–100 overlay darkness (default 35)
+  blur: number;          // 0–24 px image blur (default 0)
+}
 
 export interface AppPrefs {
   accent: AccentTheme;
   defaultView: ViewMode;
   futureSelf?: FutureSelfData;
+  customAccent?: CustomAccent;
+  wallpaper?: WallpaperConfig;
 }
