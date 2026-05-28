@@ -176,7 +176,9 @@ export interface FutureSelfData {
 }
 
 // ---- App preferences ----
-export type AccentTheme = 'purple' | 'blue' | 'emerald' | 'rose' | 'amber';
+export type AccentTheme =
+  | 'purple' | 'blue' | 'emerald' | 'rose' | 'amber'
+  | 'sunset' | 'aurora' | 'midnight' | 'crimson' | 'stealth';
 
 export interface AppPrefs {
   accent: AccentTheme;

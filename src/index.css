@@ -63,6 +63,75 @@
   --accent-900: 120 53 15;
 }
 
+/* ----- Gradient & curated themes ----- */
+/* Sunset — accent-500 = orange, accent-700 = pink/rose. Two-stop gradients
+   sweep from warm orange into deep rose without losing accent identity. */
+[data-theme='sunset'] {
+  --accent-100: 255 237 213;
+  --accent-200: 254 215 170;
+  --accent-300: 253 186 116;
+  --accent-400: 251 146 60;
+  --accent-500: 249 115 22;
+  --accent-600: 234 88 12;
+  --accent-700: 219 39 119;
+  --accent-800: 157 23 77;
+  --accent-900: 131 24 67;
+}
+
+/* Aurora — cyan that drifts into teal at the deep end. Ocean-adjacent but
+   distinctly cooler and more luminous. */
+[data-theme='aurora'] {
+  --accent-100: 207 250 254;
+  --accent-200: 165 243 252;
+  --accent-300: 103 232 249;
+  --accent-400: 34 211 238;
+  --accent-500: 6 182 212;
+  --accent-600: 8 145 178;
+  --accent-700: 13 148 136;
+  --accent-800: 17 94 89;
+  --accent-900: 19 78 74;
+}
+
+/* Midnight — indigo body that resolves into deeper violet. Quiet, premium. */
+[data-theme='midnight'] {
+  --accent-100: 224 231 255;
+  --accent-200: 199 210 254;
+  --accent-300: 165 180 252;
+  --accent-400: 129 140 248;
+  --accent-500: 99 102 241;
+  --accent-600: 79 70 229;
+  --accent-700: 109 40 217;
+  --accent-800: 76 29 149;
+  --accent-900: 49 46 129;
+}
+
+/* Crimson — deep red ramp. Bold, decisive. */
+[data-theme='crimson'] {
+  --accent-100: 254 226 226;
+  --accent-200: 254 202 202;
+  --accent-300: 252 165 165;
+  --accent-400: 248 113 113;
+  --accent-500: 239 68 68;
+  --accent-600: 220 38 38;
+  --accent-700: 185 28 28;
+  --accent-800: 153 27 27;
+  --accent-900: 127 29 29;
+}
+
+/* Stealth — neutral graphite. Monochrome, executive minimal. Slightly cool
+   blue cast keeps it from feeling lifeless. */
+[data-theme='stealth'] {
+  --accent-100: 228 230 235;
+  --accent-200: 209 213 219;
+  --accent-300: 156 163 175;
+  --accent-400: 113 113 122;
+  --accent-500: 82 82 91;
+  --accent-600: 63 63 70;
+  --accent-700: 39 39 42;
+  --accent-800: 24 24 27;
+  --accent-900: 18 18 22;
+}
+
 html, body, #root {
   height: 100%;
 }
