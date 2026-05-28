@@ -73,33 +73,26 @@ export function PersonalizeModal({
             onClick={onClose}
           />
           {/*
-            Layout strategy: the *outer* fixed layer is the scroll container.
-            The inner flex wrapper is `min-h-full items-start` so the modal
-            always pins to the top — meaning its header + tabs are reachable
-            on every viewport, and if the body is taller than the viewport
-            the user simply scrolls the page itself.
-
-            Sticky `top-0` on the header/tabs keeps them in view as that
-            outer scroll progresses, so the Wallpaper tab is always one
-            click away.
+            Single self-contained modal box. Fixed-positioned, centered
+            horizontally, anchored a safe distance from the top. The modal
+            *itself* is the scroll container (overflow-y-auto on the box).
+            Sticky header + tabs use top-0 / top-[57px] so they remain
+            visible while scrolling the modal's own contents. No flex,
+            no nested motion containers — minimum surface area for bugs.
           */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-[59] overflow-y-auto pointer-events-none"
+            initial={{ opacity: 0, y: 12, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.97 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed left-1/2 -translate-x-1/2 top-4 sm:top-10 z-[59]
+                       w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-3rem)] max-w-[720px]
+                       max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-5rem)]
+                       overflow-y-auto rounded-2xl border border-white/10
+                       bg-ink-900/95 backdrop-blur-2xl shadow-panel"
           >
-            <div className="flex min-h-full items-start sm:items-center justify-center p-3 sm:p-6">
-              <motion.div
-                initial={{ opacity: 0, y: 16, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 16, scale: 0.97 }}
-                transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                className="card bg-ink-900/95 border-white/10 shadow-panel w-full max-w-[720px] pointer-events-auto my-2 sm:my-0"
-              >
-                {/* Header — sticks to top of the scrollable outer layer */}
-                <div className="sticky top-0 z-10 rounded-t-2xl bg-ink-900/95 backdrop-blur-xl px-5 sm:px-6 py-3.5 border-b border-white/[0.06] flex items-center gap-3">
+                {/* Header — sticky to top of THIS modal's own scroll area */}
+                <div className="sticky top-0 z-20 bg-ink-900/98 backdrop-blur-xl px-5 sm:px-6 py-3.5 border-b border-white/[0.06] flex items-center gap-3">
                   <Palette size={16} className="text-accent-400 shrink-0" />
                   <div className="min-w-0">
                     <div className="text-[10px] uppercase tracking-[0.22em] text-accent-300/80">Personalize</div>
@@ -112,13 +105,13 @@ export function PersonalizeModal({
                   ><X size={18} /></button>
                 </div>
 
-                {/* Tabs — also stick so users always see both Accent + Wallpaper */}
-                <div className="sticky top-[60px] z-10 bg-ink-900/95 backdrop-blur-xl px-5 sm:px-6 pt-2 flex items-center gap-1 border-b border-white/[0.04]">
+                {/* Tabs — sticky right below header */}
+                <div className="sticky top-[57px] z-20 bg-ink-900/98 backdrop-blur-xl px-5 sm:px-6 pt-2 flex items-center gap-1 border-b border-white/[0.04]">
                   <TabBtn active={section === 'accent'} onClick={() => setSection('accent')} icon={<Palette size={13} />}>Accent</TabBtn>
                   <TabBtn active={section === 'wallpaper'} onClick={() => setSection('wallpaper')} icon={<ImageIcon size={13} />}>Wallpaper</TabBtn>
                 </div>
 
-                {/* Content — no internal scroll; the outer container scrolls */}
+                {/* Content */}
                 <div className="p-5 sm:p-6 space-y-5">
                 {section === 'accent' && (
                   <div className="space-y-5">
@@ -318,8 +311,6 @@ export function PersonalizeModal({
                   </div>
                 )}
               </div>
-              </motion.div>
-            </div>
           </motion.div>
         </>
       )}
