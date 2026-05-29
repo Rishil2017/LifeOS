@@ -8,17 +8,18 @@ import { useDayStore } from '@/store/DayStore';
 import { storage } from '@/lib/storage';
 import { fileToDataUrl, cn } from '@/lib/utils';
 import { removeImageBackground, blobToFile } from '@/lib/bgRemove';
-import type { TextStyle, VisionItem } from '@/types';
+import type { VisionItem } from '@/types';
 import { AddContentMenu, type AddContentChoice } from './AddContentMenu';
 import { fontCss, TextStyleEditor } from './TextStyleEditor';
 
 /**
  * Canvas-style Vision Board.
  *
- * Three content types: regular image · cutout (BG-removed) image · text card.
- * All items support drag, free resize via 4 corner handles, rotation via the
- * top handle, layering (front/back), duplicate, and lock. Cutout images
- * render without a rectangular container so they feel physically placed.
+ * Resize is driven through requestAnimationFrame + direct DOM writes (no
+ * React re-renders during the drag), so it feels buttery — no per-frame
+ * state updates means no storage flush, no layout thrash on the rest of the
+ * tree, no flicker. The final dimensions are committed to state once on
+ * pointerup.
  */
 export function VisionBoard({
   fullscreen = false,
@@ -42,7 +43,6 @@ export function VisionBoard({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const cutoutFileRef = useRef<HTMLInputElement | null>(null);
 
-  // Sort items by zIndex (default 0). Stable order by addedAt as tiebreaker.
   const items = useMemo(() => {
     return [...futureSelf.visionItems].sort((a, b) => {
       const az = a.zIndex ?? 0;
@@ -112,7 +112,6 @@ export function VisionBoard({
     else if (choice === 'text') setTextInputOpen(true);
   }
 
-  // ---- Toolbar actions ----
   function bringToFront(item: VisionItem) {
     const maxZ = items.reduce((m, i) => Math.max(m, i.zIndex ?? 0), 0);
     updateVisionItem(item.id, { zIndex: maxZ + 1 });
@@ -135,7 +134,6 @@ export function VisionBoard({
     updateVisionItem(item.id, { locked: !item.locked });
   }
 
-  // Esc + Delete keyboard handlers
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -197,7 +195,6 @@ export function VisionBoard({
         </div>
       </div>
 
-      {/* Hidden file inputs */}
       <input
         ref={fileRef}
         type="file"
@@ -221,7 +218,6 @@ export function VisionBoard({
         }}
       />
 
-      {/* Text input inline */}
       <AnimatePresence>
         {textInputOpen && (
           <motion.div
@@ -297,7 +293,6 @@ export function VisionBoard({
             />
           ))}
 
-          {/* Floating selection toolbar */}
           <AnimatePresence>
             {selected && (
               <SelectionToolbar
@@ -313,7 +308,6 @@ export function VisionBoard({
             )}
           </AnimatePresence>
 
-          {/* Background-removal progress overlay */}
           <AnimatePresence>
             {bgRemoveStatus && (
               <motion.div
@@ -345,7 +339,7 @@ export function VisionBoard({
 
         {!fullscreen && items.length > 0 && (
           <div className="mt-2 text-[10px] text-ink-400 text-center">
-            Click to select · drag to move · corners to resize · top handle to rotate · double-click to focus
+            Click to select · drag to move · pull a handle to resize · double-click to focus
           </div>
         )}
       </div>
@@ -404,10 +398,10 @@ export function VisionBoard({
 }
 
 // =============================================================================
-// VisionItemBox — single draggable / resizable / rotatable item
+// VisionItemBox
 // =============================================================================
 
-type Corner = 'tl' | 'tr' | 'bl' | 'br';
+type Anchor = 'tl' | 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l';
 
 function VisionItemBox({
   item, boardRef, selected, onSelect, onUpdate, onRemove, onFocus,
@@ -425,6 +419,8 @@ function VisionItemBox({
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const itemRef = useRef<HTMLDivElement | null>(null);
   const locked = !!item.locked;
 
   const handleDragEnd = useCallback(() => {
@@ -441,9 +437,14 @@ function VisionItemBox({
 
   const txt = item.textStyle ?? {};
   const txtBg = txt.bg ?? 'glass';
+  const isImage = item.type === 'image';
+  // Aspect-ratio lock applies to image-type items by default (lets cutouts
+  // and photos stay un-squashed). Text cards resize freely.
+  const lockAspect = isImage;
 
   return (
     <motion.div
+      ref={itemRef}
       data-vision-item={item.id}
       drag={!resizing && !rotating && !locked}
       dragMomentum={false}
@@ -452,11 +453,13 @@ function VisionItemBox({
       onDragStart={() => { setDragging(true); onSelect(); }}
       onDragEnd={handleDragEnd}
       onPointerDown={(e) => { e.stopPropagation(); onSelect(); }}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
       onDoubleClick={(e) => { e.stopPropagation(); onFocus(); }}
-      whileHover={!selected && !dragging && !locked ? { scale: 1.015 } : undefined}
+      whileHover={!selected && !dragging && !locked ? { scale: 1.012 } : undefined}
       transition={{ type: 'spring', damping: 30, stiffness: 350 }}
       className={cn(
-        'absolute group',
+        'absolute',
         locked ? 'cursor-default' : dragging ? 'cursor-grabbing' : 'cursor-grab',
       )}
       style={{
@@ -468,29 +471,22 @@ function VisionItemBox({
         rotate: item.rotation ?? 0,
         zIndex: (selected || dragging) ? 1000 : (item.zIndex ?? 1),
         touchAction: 'none',
+        willChange: selected || dragging || resizing || rotating ? 'transform, width, height' : undefined,
       }}
     >
-      {/* Content */}
-      {item.type === 'image' && item.url && item.cutout ? (
-        // Cutout: no box, no border. Soft, deep drop-shadow so it feels placed.
+      {/* Content layer */}
+      {isImage && item.url && item.cutout ? (
         <img
           src={item.url}
           alt=""
           className="object-contain w-full h-full pointer-events-none select-none"
           draggable={false}
           style={{
-            filter: selected
-              ? 'drop-shadow(0 18px 30px rgba(0,0,0,0.55)) drop-shadow(0 0 0 rgba(168,85,247,0.0))'
-              : 'drop-shadow(0 14px 24px rgba(0,0,0,0.5)) drop-shadow(0 6px 8px rgba(0,0,0,0.35))',
+            filter: 'drop-shadow(0 14px 24px rgba(0,0,0,0.5)) drop-shadow(0 6px 8px rgba(0,0,0,0.35))',
           }}
         />
-      ) : item.type === 'image' && item.url ? (
-        <div
-          className={cn(
-            'relative w-full h-full rounded-xl overflow-hidden bg-ink-900 shadow-panel border',
-            selected ? 'border-accent-500/80 ring-2 ring-accent-500/30' : 'border-white/10',
-          )}
-        >
+      ) : isImage && item.url ? (
+        <div className="relative w-full h-full rounded-xl overflow-hidden bg-ink-900 shadow-panel">
           <img
             src={item.url}
             alt={item.label ?? ''}
@@ -503,10 +499,7 @@ function VisionItemBox({
           className={cn(
             'relative w-full h-full rounded-xl overflow-hidden',
             txtBg === 'glass' && 'glass-strong',
-            txtBg !== 'none' && 'shadow-panel border',
-            selected
-              ? 'border-accent-500/80 ring-2 ring-accent-500/30'
-              : txtBg !== 'none' ? 'border-white/10' : 'border-transparent',
+            txtBg !== 'none' && 'shadow-panel',
           )}
           style={{
             background: txtBg === 'solid' ? (txt.bgColor ?? '#9234ea') : undefined,
@@ -536,70 +529,117 @@ function VisionItemBox({
         </div>
       ) : null}
 
-      {/* Selection chrome (only when selected and not locked) */}
-      {selected && !locked && !dragging && (
+      {/* Selection chrome — dashed outline */}
+      {selected && !dragging && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl border border-dashed border-accent-400/80"
+          style={{ margin: -1 }}
+        />
+      )}
+
+      {/* Selection chrome — handles + rotation + delete */}
+      {selected && !dragging && !locked && (
         <>
-          {/* Rotation handle — sits above the item */}
           <RotationHandle item={item} onUpdate={onUpdate} setRotating={setRotating} />
 
-          {/* 4 resize handles */}
-          <ResizeHandle corner="tl" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
-          <ResizeHandle corner="tr" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
-          <ResizeHandle corner="bl" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
-          <ResizeHandle corner="br" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
+          {/* Corners */}
+          <ResizeHandle anchor="tl" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={lockAspect} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="tr" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={lockAspect} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="bl" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={lockAspect} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="br" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={lockAspect} onCommit={onUpdate} setResizing={setResizing} />
+          {/* Edges */}
+          <ResizeHandle anchor="t" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="b" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="l" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
+          <ResizeHandle anchor="r" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
+
+          {/* Delete — separate floating button, well outside the handles area */}
+          <motion.button
+            initial={{ opacity: 0, scale: 0.7 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.7 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onRemove(); }}
+            className="absolute -top-9 -right-3 size-7 grid place-items-center rounded-full
+                       bg-ink-900/95 backdrop-blur-xl border border-white/15 shadow-panel
+                       text-ink-200 hover:text-rose-300 hover:bg-rose-500/15 hover:border-rose-500/40
+                       transition z-20"
+            aria-label="Remove"
+          ><X size={13} /></motion.button>
         </>
       )}
 
-      {/* Locked badge */}
+      {/* Locked badge (when selected) */}
       {locked && selected && (
-        <div className="absolute -top-2.5 -left-2.5 size-6 grid place-items-center rounded-full bg-ink-950 border border-white/20 shadow-soft">
+        <div className="absolute -top-3 -left-3 size-6 grid place-items-center rounded-full bg-ink-950 border border-white/20 shadow-soft z-20">
           <Lock size={11} className="text-accent-300" />
         </div>
       )}
 
-      {/* Hover quick-remove */}
-      <button
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.stopPropagation(); onRemove(); }}
-        className={cn(
-          'absolute -top-2.5 -right-2.5 size-6 grid place-items-center rounded-full bg-ink-950 border border-white/20 shadow-soft transition',
-          selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
-        )}
-        aria-label="Remove"
-      ><X size={12} /></button>
+      {/* Subtle hover affordance on unselected items */}
+      {hovered && !selected && !dragging && !locked && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-white/15"
+        />
+      )}
     </motion.div>
   );
 }
 
 // =============================================================================
-// ResizeHandle — drag a corner to resize from the opposite anchor
+// ResizeHandle — RAF-batched, direct-DOM resize (no React re-renders mid-drag)
 // =============================================================================
 
+interface ResizeStart {
+  x: number; y: number; w: number; h: number;
+  mouseX: number; mouseY: number;
+  boardW: number; boardH: number;
+  aspect: number;
+}
+
 function ResizeHandle({
-  corner, item, boardRef, onUpdate, setResizing,
+  anchor, item, boardRef, itemRef, lockAspect, onCommit, setResizing,
 }: {
-  corner: Corner;
+  anchor: Anchor;
   item: VisionItem;
   boardRef: React.RefObject<HTMLDivElement>;
-  onUpdate: (patch: Partial<VisionItem>) => void;
+  itemRef: React.RefObject<HTMLDivElement>;
+  lockAspect: boolean;
+  onCommit: (patch: Partial<VisionItem>) => void;
   setResizing: (b: boolean) => void;
 }) {
-  const startRef = useRef<{
-    x: number; y: number; w: number; h: number;
-    mouseX: number; mouseY: number;
-    boardW: number; boardH: number;
-  } | null>(null);
+  const startRef = useRef<ResizeStart | null>(null);
+  const pendingRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
+  const applyToDom = useCallback(() => {
+    rafIdRef.current = null;
+    const p = pendingRef.current;
+    const el = itemRef.current;
+    if (!p || !el) return;
+    el.style.left = `${p.x}%`;
+    el.style.top = `${p.y}%`;
+    el.style.width = `${p.w}%`;
+    el.style.height = `${p.h}%`;
+  }, [itemRef]);
 
   const onMove = useCallback((e: PointerEvent) => {
     const start = startRef.current;
     if (!start) return;
+
     const dxPct = ((e.clientX - start.mouseX) / start.boardW) * 100;
     const dyPct = ((e.clientY - start.mouseY) / start.boardH) * 100;
+
     let nx = start.x, ny = start.y, nw = start.w, nh = start.h;
     const MIN = 6;
-    const right = start.x + start.w;
+    const right  = start.x + start.w;
     const bottom = start.y + start.h;
-    switch (corner) {
+
+    // First pass — compute the raw new geometry per anchor.
+    switch (anchor) {
       case 'br':
         nw = clamp(start.w + dxPct, MIN, 100 - start.x);
         nh = clamp(start.h + dyPct, MIN, 100 - start.y);
@@ -620,16 +660,92 @@ function ResizeHandle({
         nh = clamp(start.h - dyPct, MIN, bottom);
         ny = bottom - nh;
         break;
+      case 't':
+        nh = clamp(start.h - dyPct, MIN, bottom);
+        ny = bottom - nh;
+        break;
+      case 'b':
+        nh = clamp(start.h + dyPct, MIN, 100 - start.y);
+        break;
+      case 'l':
+        nw = clamp(start.w - dxPct, MIN, right);
+        nx = right - nw;
+        break;
+      case 'r':
+        nw = clamp(start.w + dxPct, MIN, 100 - start.x);
+        break;
     }
-    onUpdate({ x: nx, y: ny, w: nw, h: nh });
-  }, [corner, onUpdate]);
+
+    // Second pass — for corner handles on images, lock aspect ratio so the
+    // subject doesn't squash. Edge handles always resize one axis freely.
+    if (lockAspect && (anchor === 'tl' || anchor === 'tr' || anchor === 'bl' || anchor === 'br')) {
+      // Pick the dominant change so dragging feels natural.
+      const dwRel = (nw - start.w) / start.w;
+      const dhRel = (nh - start.h) / start.h;
+      const ratio = Math.abs(dwRel) >= Math.abs(dhRel) ? dwRel : dhRel;
+      let aspW = start.w * (1 + ratio);
+      let aspH = aspW / start.aspect;
+      // Clamp the chosen dimension to remaining board space depending on anchor.
+      switch (anchor) {
+        case 'br':
+          aspW = Math.min(aspW, 100 - start.x);
+          aspH = aspW / start.aspect;
+          if (start.y + aspH > 100) { aspH = 100 - start.y; aspW = aspH * start.aspect; }
+          nw = Math.max(MIN, aspW);
+          nh = Math.max(MIN, aspH);
+          nx = start.x;
+          ny = start.y;
+          break;
+        case 'bl':
+          aspW = Math.min(aspW, right);
+          aspH = aspW / start.aspect;
+          if (start.y + aspH > 100) { aspH = 100 - start.y; aspW = aspH * start.aspect; }
+          nw = Math.max(MIN, aspW);
+          nh = Math.max(MIN, aspH);
+          nx = right - nw;
+          ny = start.y;
+          break;
+        case 'tr':
+          aspW = Math.min(aspW, 100 - start.x);
+          aspH = aspW / start.aspect;
+          if (bottom - aspH < 0) { aspH = bottom; aspW = aspH * start.aspect; }
+          nw = Math.max(MIN, aspW);
+          nh = Math.max(MIN, aspH);
+          nx = start.x;
+          ny = bottom - nh;
+          break;
+        case 'tl':
+          aspW = Math.min(aspW, right);
+          aspH = aspW / start.aspect;
+          if (bottom - aspH < 0) { aspH = bottom; aspW = aspH * start.aspect; }
+          nw = Math.max(MIN, aspW);
+          nh = Math.max(MIN, aspH);
+          nx = right - nw;
+          ny = bottom - nh;
+          break;
+      }
+    }
+
+    pendingRef.current = { x: nx, y: ny, w: nw, h: nh };
+    if (rafIdRef.current != null) return;
+    rafIdRef.current = requestAnimationFrame(applyToDom);
+  }, [anchor, applyToDom, lockAspect]);
 
   const onUp = useCallback(() => {
+    if (rafIdRef.current != null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    // Make sure the last computed position lands in the DOM.
+    applyToDom();
+    const p = pendingRef.current;
+    pendingRef.current = null;
     startRef.current = null;
     setResizing(false);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
-  }, [onMove, setResizing]);
+    if (p) onCommit(p);
+  }, [applyToDom, onCommit, onMove, setResizing]);
 
   function onDown(e: React.PointerEvent) {
     e.stopPropagation();
@@ -640,33 +756,45 @@ function ResizeHandle({
       x: item.x, y: item.y, w: item.w, h: item.h,
       mouseX: e.clientX, mouseY: e.clientY,
       boardW: rect.width, boardH: rect.height,
+      aspect: item.w / Math.max(0.0001, item.h),
     };
+    pendingRef.current = { x: item.x, y: item.y, w: item.w, h: item.h };
     setResizing(true);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   }
 
-  const pos: Record<Corner, string> = {
-    tl: '-top-1.5 -left-1.5 cursor-nwse-resize',
-    tr: '-top-1.5 -right-1.5 cursor-nesw-resize',
-    bl: '-bottom-1.5 -left-1.5 cursor-nesw-resize',
-    br: '-bottom-1.5 -right-1.5 cursor-nwse-resize',
+  // Position + cursor per anchor.
+  const cursor: Record<Anchor, string> = {
+    tl: 'cursor-nwse-resize', tr: 'cursor-nesw-resize',
+    bl: 'cursor-nesw-resize', br: 'cursor-nwse-resize',
+    t:  'cursor-ns-resize',   b:  'cursor-ns-resize',
+    l:  'cursor-ew-resize',   r:  'cursor-ew-resize',
+  };
+  // Tiny premium handles — square corners, pill-shaped edges.
+  const base = 'absolute bg-accent-500 border border-white shadow-soft z-10 transition-transform hover:scale-110';
+  const positions: Record<Anchor, string> = {
+    tl: '-top-1.5 -left-1.5 size-3 rounded-[3px]',
+    tr: '-top-1.5 -right-1.5 size-3 rounded-[3px]',
+    bl: '-bottom-1.5 -left-1.5 size-3 rounded-[3px]',
+    br: '-bottom-1.5 -right-1.5 size-3 rounded-[3px]',
+    t:  '-top-1.5 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full',
+    b:  '-bottom-1.5 left-1/2 -translate-x-1/2 w-5 h-2 rounded-full',
+    l:  '-left-1.5 top-1/2 -translate-y-1/2 w-2 h-5 rounded-full',
+    r:  '-right-1.5 top-1/2 -translate-y-1/2 w-2 h-5 rounded-full',
   };
 
   return (
     <span
       onPointerDown={onDown}
-      className={cn(
-        'absolute size-3 rounded-sm bg-accent-500 border border-white shadow-soft z-10',
-        pos[corner],
-      )}
+      className={cn(base, cursor[anchor], positions[anchor])}
       style={{ touchAction: 'none' }}
     />
   );
 }
 
 // =============================================================================
-// RotationHandle — drag to rotate around the item's center
+// RotationHandle
 // =============================================================================
 
 function RotationHandle({
@@ -677,23 +805,37 @@ function RotationHandle({
   setRotating: (b: boolean) => void;
 }) {
   const startRef = useRef<{ angle: number; cx: number; cy: number; original: number } | null>(null);
+  const pendingRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
 
   const onMove = useCallback((e: PointerEvent) => {
     const s = startRef.current;
     if (!s) return;
     const currentAngle = Math.atan2(e.clientY - s.cy, e.clientX - s.cx) * (180 / Math.PI);
-    const delta = currentAngle - s.angle;
-    let rot = (s.original + delta) % 360;
+    let rot = (s.original + (currentAngle - s.angle)) % 360;
     if (rot < 0) rot += 360;
-    onUpdate({ rotation: rot });
+    pendingRef.current = rot;
+    if (rafIdRef.current != null) return;
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      if (pendingRef.current != null) {
+        onUpdate({ rotation: pendingRef.current });
+      }
+    });
   }, [onUpdate]);
 
   const onUp = useCallback(() => {
+    if (rafIdRef.current != null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    if (pendingRef.current != null) onUpdate({ rotation: pendingRef.current });
+    pendingRef.current = null;
     startRef.current = null;
     setRotating(false);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
-  }, [onMove, setRotating]);
+  }, [onMove, onUpdate, setRotating]);
 
   function onDown(e: React.PointerEvent) {
     e.stopPropagation();
@@ -713,18 +855,19 @@ function RotationHandle({
   return (
     <span
       onPointerDown={onDown}
-      className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-accent-500 border-2 border-white shadow-soft cursor-grab active:cursor-grabbing z-10"
+      className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-accent-500
+                 border-2 border-white shadow-soft cursor-grab active:cursor-grabbing z-10
+                 transition-transform hover:scale-110"
       style={{ touchAction: 'none' }}
       title="Drag to rotate"
     >
-      {/* Stem line */}
-      <span className="absolute left-1/2 top-full -translate-x-1/2 h-3.5 w-px bg-accent-500" />
+      <span className="absolute left-1/2 top-full -translate-x-1/2 h-3 w-px bg-accent-500" />
     </span>
   );
 }
 
 // =============================================================================
-// SelectionToolbar — floats above the selected item with size + actions
+// SelectionToolbar
 // =============================================================================
 
 const SIZE_PRESETS: { label: string; w: number; h: number }[] = [
@@ -745,15 +888,17 @@ function SelectionToolbar({
   onDuplicate: () => void;
   onToggleLock: () => void;
 }) {
-  const top = Math.max(0, item.y - 9);
+  const top = Math.max(0, item.y - 11);
   const left = clamp(item.x + item.w / 2, 18, 82);
   const locked = !!item.locked;
 
   function applyPreset(p: { w: number; h: number }) {
     const cx = item.x + item.w / 2;
     const cy = item.y + item.h / 2;
-    const nw = Math.min(p.w, 100);
-    const nh = Math.min(p.h, 100);
+    const aspect = item.type === 'image' ? item.w / Math.max(0.0001, item.h) : null;
+    let nw = Math.min(p.w, 100);
+    let nh = aspect ? nw / aspect : Math.min(p.h, 100);
+    if (nh > 100) { nh = 100; if (aspect) nw = nh * aspect; }
     const nx = clamp(cx - nw / 2, 0, 100 - nw);
     const ny = clamp(cy - nh / 2, 0, 100 - nh);
     onUpdate({ x: nx, y: ny, w: nw, h: nh });
@@ -767,11 +912,9 @@ function SelectionToolbar({
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
       onPointerDown={(e) => e.stopPropagation()}
       className="absolute z-[70] -translate-x-1/2 flex flex-col gap-1.5 p-1.5 rounded-xl
-                 glass-strong shadow-panel border border-white/10
-                 max-w-[calc(100%-1rem)]"
+                 glass-strong shadow-panel border border-white/10 max-w-[calc(100%-1rem)]"
       style={{ top: `${top}%`, left: `${left}%` }}
     >
-      {/* Row 1 — universal controls */}
       <div className="flex items-center gap-0.5">
         {!locked && (
           <>
@@ -808,7 +951,6 @@ function SelectionToolbar({
         <ToolBtn onClick={onRemove} title="Delete" danger><Trash2 size={12} /></ToolBtn>
       </div>
 
-      {/* Row 2 — text styling (only for text items, when unlocked) */}
       {item.type === 'text' && !locked && (
         <div className="px-1 py-1 border-t border-white/[0.06]">
           <TextStyleEditor
