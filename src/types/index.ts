@@ -138,7 +138,14 @@ export interface IdentityStatement {
 
 export type VisionItemType = 'image' | 'text';
 
-export type TextFontFamily = 'serif' | 'sans' | 'display' | 'mono';
+// 17 curated Google-Fonts-backed families, grouped by style.
+export type TextFontFamily =
+  | 'serif' | 'playfair' | 'dmSerif' | 'cormorant' | 'crimson' | 'lora'
+  | 'sans' | 'spaceGrotesk' | 'manrope' | 'outfit'
+  | 'bebas' | 'anton' | 'archivoBlack'
+  | 'caveat' | 'dancing' | 'allura'
+  | 'jetbrains' | 'spaceMono';
+
 export type TextAlign = 'left' | 'center' | 'right';
 export type TextBackground = 'none' | 'glass' | 'solid';
 
@@ -146,10 +153,18 @@ export interface TextStyle {
   fontFamily?: TextFontFamily;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
+  uppercase?: boolean;
   align?: TextAlign;
   color?: string;
   bg?: TextBackground;
   bgColor?: string;
+  /** Multiplier on the auto-scaled font size, 0.5–2.5. Default 1. */
+  fontScale?: number;
+  /** Letter spacing in em, -0.05 to 0.35. Default 0. */
+  letterSpacing?: number;
+  /** Soft drop shadow toggle for readability over busy backgrounds. */
+  shadow?: boolean;
 }
 
 export interface VisionItem {

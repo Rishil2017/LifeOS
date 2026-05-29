@@ -377,13 +377,17 @@ export function VisionBoard({
               )}
               {focusItem.type === 'text' && (
                 <div
-                  className="text-center tracking-tight text-ink-100 leading-tight"
+                  className="text-center leading-tight"
                   style={{
-                    fontSize: 'clamp(40px, 10vw, 120px)',
+                    fontSize: `clamp(${40 * (focusItem.textStyle?.fontScale ?? 1)}px, ${10 * (focusItem.textStyle?.fontScale ?? 1)}vw, ${120 * (focusItem.textStyle?.fontScale ?? 1)}px)`,
                     fontFamily: fontCss(focusItem.textStyle?.fontFamily),
                     color: focusItem.textStyle?.color ?? '#ffffff',
                     fontWeight: focusItem.textStyle?.bold ? 700 : 400,
                     fontStyle: focusItem.textStyle?.italic ? 'italic' : 'normal',
+                    textDecoration: focusItem.textStyle?.underline ? 'underline' : 'none',
+                    textTransform: focusItem.textStyle?.uppercase ? 'uppercase' : 'none',
+                    letterSpacing: `${focusItem.textStyle?.letterSpacing ?? 0}em`,
+                    textShadow: focusItem.textStyle?.shadow ? '0 4px 24px rgba(0,0,0,0.55)' : undefined,
                   }}
                 >
                   {focusItem.text}
@@ -513,14 +517,18 @@ function VisionItemBox({
             }}
           >
             <div
-              className="tracking-tight leading-tight"
+              className="leading-tight"
               style={{
                 fontFamily: fontCss(txt.fontFamily),
                 fontWeight: txt.bold ? 700 : 400,
                 fontStyle: txt.italic ? 'italic' : 'normal',
+                textDecoration: txt.underline ? 'underline' : 'none',
+                textTransform: txt.uppercase ? 'uppercase' : 'none',
                 color: txt.color ?? '#ffffff',
                 textAlign: txt.align ?? 'center',
-                fontSize: 'clamp(11px, 2.6vw, 28px)',
+                letterSpacing: `${txt.letterSpacing ?? 0}em`,
+                fontSize: `clamp(${11 * (txt.fontScale ?? 1)}px, ${2.6 * (txt.fontScale ?? 1)}vw, ${28 * (txt.fontScale ?? 1)}px)`,
+                textShadow: txt.shadow ? '0 2px 14px rgba(0,0,0,0.55), 0 0 1px rgba(0,0,0,0.4)' : undefined,
               }}
             >
               {item.text}
@@ -554,20 +562,8 @@ function VisionItemBox({
           <ResizeHandle anchor="l" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
           <ResizeHandle anchor="r" item={item} boardRef={boardRef} itemRef={itemRef} lockAspect={false} onCommit={onUpdate} setResizing={setResizing} />
 
-          {/* Delete — separate floating button, well outside the handles area */}
-          <motion.button
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); onRemove(); }}
-            className="absolute -top-9 -right-3 size-7 grid place-items-center rounded-full
-                       bg-ink-900/95 backdrop-blur-xl border border-white/15 shadow-panel
-                       text-ink-200 hover:text-rose-300 hover:bg-rose-500/15 hover:border-rose-500/40
-                       transition z-20"
-            aria-label="Remove"
-          ><X size={13} /></motion.button>
+          {/* Note: delete lives in the SelectionToolbar (Trash icon), so
+              there's no on-item X that could overlap the toolbar / handles. */}
         </>
       )}
 

@@ -1,23 +1,148 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bold, Italic, AlignLeft, AlignCenter, AlignRight, Type, Palette, X } from 'lucide-react';
+import {
+  Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight,
+  Type, Palette, ChevronDown, Sparkles, MoveHorizontal, CaseUpper, Sun,
+} from 'lucide-react';
 import type { TextAlign, TextBackground, TextFontFamily, TextStyle } from '@/types';
 import { cn } from '@/lib/utils';
 
-const FONTS: { id: TextFontFamily; label: string; css: string }[] = [
-  { id: 'serif',   label: 'Serif',   css: '"Instrument Serif", ui-serif, serif' },
-  { id: 'sans',    label: 'Sans',    css: 'Inter, system-ui, sans-serif' },
-  { id: 'display', label: 'Display', css: '"Instrument Serif", Georgia, serif' },
-  { id: 'mono',    label: 'Mono',    css: 'ui-monospace, "JetBrains Mono", monospace' },
-];
+// ---- Font catalog -----------------------------------------------------------
 
-export function fontCss(family?: TextFontFamily) {
-  return FONTS.find((f) => f.id === (family ?? 'serif'))!.css;
+interface FontDef {
+  id: TextFontFamily;
+  label: string;
+  css: string;
+  weight: number;
+  category: 'Classic Serif' | 'Modern Sans' | 'Display & Bold' | 'Handwritten' | 'Monospace';
 }
 
+const FONTS: FontDef[] = [
+  // Classic Serif
+  { id: 'serif',     label: 'Instrument',  css: '"Instrument Serif", ui-serif, serif',     weight: 400, category: 'Classic Serif' },
+  { id: 'playfair',  label: 'Playfair',    css: '"Playfair Display", Georgia, serif',      weight: 400, category: 'Classic Serif' },
+  { id: 'dmSerif',   label: 'DM Serif',    css: '"DM Serif Display", Georgia, serif',      weight: 400, category: 'Classic Serif' },
+  { id: 'cormorant', label: 'Cormorant',   css: '"Cormorant Garamond", Garamond, serif',   weight: 400, category: 'Classic Serif' },
+  { id: 'crimson',   label: 'Crimson',     css: '"Crimson Pro", Georgia, serif',           weight: 400, category: 'Classic Serif' },
+  { id: 'lora',      label: 'Lora',        css: 'Lora, Georgia, serif',                    weight: 400, category: 'Classic Serif' },
+  // Modern Sans
+  { id: 'sans',         label: 'Inter',         css: 'Inter, system-ui, sans-serif',                   weight: 400, category: 'Modern Sans' },
+  { id: 'spaceGrotesk', label: 'Space Grotesk', css: '"Space Grotesk", system-ui, sans-serif',         weight: 400, category: 'Modern Sans' },
+  { id: 'manrope',      label: 'Manrope',       css: 'Manrope, system-ui, sans-serif',                 weight: 400, category: 'Modern Sans' },
+  { id: 'outfit',       label: 'Outfit',        css: 'Outfit, system-ui, sans-serif',                  weight: 400, category: 'Modern Sans' },
+  // Display & Bold
+  { id: 'bebas',        label: 'Bebas Neue',    css: '"Bebas Neue", Impact, sans-serif',               weight: 400, category: 'Display & Bold' },
+  { id: 'anton',        label: 'Anton',         css: 'Anton, Impact, sans-serif',                      weight: 400, category: 'Display & Bold' },
+  { id: 'archivoBlack', label: 'Archivo Black', css: '"Archivo Black", Impact, sans-serif',            weight: 400, category: 'Display & Bold' },
+  // Handwritten
+  { id: 'caveat',  label: 'Caveat',  css: 'Caveat, cursive',          weight: 400, category: 'Handwritten' },
+  { id: 'dancing', label: 'Dancing', css: '"Dancing Script", cursive', weight: 400, category: 'Handwritten' },
+  { id: 'allura',  label: 'Allura',  css: 'Allura, cursive',           weight: 400, category: 'Handwritten' },
+  // Monospace
+  { id: 'jetbrains', label: 'JetBrains', css: '"JetBrains Mono", ui-monospace, monospace', weight: 400, category: 'Monospace' },
+  { id: 'spaceMono', label: 'Space Mono', css: '"Space Mono", ui-monospace, monospace',     weight: 400, category: 'Monospace' },
+];
+
+export function fontCss(family?: TextFontFamily): string {
+  return (FONTS.find((f) => f.id === (family ?? 'serif')) ?? FONTS[0]).css;
+}
+
+// =============================================================================
+// Floating popup helper — portals to body, fixed-positioned, auto-flips.
+// =============================================================================
+
+function FloatingPopup({
+  open, anchorRef, onClose, width, align = 'left', children,
+}: {
+  open: boolean;
+  anchorRef: React.RefObject<HTMLElement>;
+  onClose: () => void;
+  width?: number;
+  align?: 'left' | 'right' | 'center';
+  children: React.ReactNode;
+}) {
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !anchorRef.current) return;
+    function place() {
+      const r = anchorRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const w = width ?? 240;
+      let left = r.left;
+      if (align === 'right') left = r.right - w;
+      if (align === 'center') left = r.left + r.width / 2 - w / 2;
+      // Clamp to viewport.
+      const maxLeft = window.innerWidth - w - 12;
+      left = Math.max(12, Math.min(maxLeft, left));
+      let top = r.bottom + 6;
+      // If popup would overflow bottom, flip to above the anchor.
+      const popupH = ref.current?.offsetHeight ?? 260;
+      if (top + popupH > window.innerHeight - 12) {
+        top = Math.max(12, r.top - popupH - 6);
+      }
+      setCoords({ top, left });
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, anchorRef, width, align]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocDown(e: MouseEvent) {
+      if (ref.current?.contains(e.target as Node)) return;
+      if (anchorRef.current?.contains(e.target as Node)) return;
+      onClose();
+    }
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
+    document.addEventListener('mousedown', onDocDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, anchorRef, onClose]);
+
+  return createPortal(
+    <AnimatePresence>
+      {open && coords && (
+        <motion.div
+          ref={ref}
+          initial={{ opacity: 0, y: -4, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -4, scale: 0.97 }}
+          transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+          className="glass-strong rounded-xl border border-white/10 shadow-panel p-2"
+          style={{
+            position: 'fixed',
+            top: coords.top,
+            left: coords.left,
+            width: width,
+            zIndex: 99999,
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+// =============================================================================
+// TextStyleEditor — the second row of the SelectionToolbar for text items
+// =============================================================================
+
 export function TextStyleEditor({
-  value,
-  onChange,
+  value, onChange,
 }: {
   value: TextStyle | undefined;
   onChange: (next: TextStyle) => void;
@@ -25,73 +150,172 @@ export function TextStyleEditor({
   const s = value ?? {};
   const align: TextAlign = s.align ?? 'center';
   const bg: TextBackground = s.bg ?? 'glass';
-  const [colorOpen, setColorOpen] = useState(false);
-  const [bgOpen, setBgOpen] = useState(false);
 
   function patch(p: Partial<TextStyle>) { onChange({ ...s, ...p }); }
 
+  // Anchors + open flags for each popup
+  const fontBtn  = useRef<HTMLButtonElement | null>(null);
+  const colorBtn = useRef<HTMLButtonElement | null>(null);
+  const bgBtn    = useRef<HTMLButtonElement | null>(null);
+  const sizeBtn  = useRef<HTMLButtonElement | null>(null);
+  const trackBtn = useRef<HTMLButtonElement | null>(null);
+  const [fontOpen, setFontOpen]   = useState(false);
+  const [colorOpen, setColorOpen] = useState(false);
+  const [bgOpen, setBgOpen]       = useState(false);
+  const [sizeOpen, setSizeOpen]   = useState(false);
+  const [trackOpen, setTrackOpen] = useState(false);
+
+  function closeAll() { setFontOpen(false); setColorOpen(false); setBgOpen(false); setSizeOpen(false); setTrackOpen(false); }
+  const currentFont = FONTS.find((f) => f.id === (s.fontFamily ?? 'serif')) ?? FONTS[0];
+
   return (
-    <div className="flex items-center gap-1 flex-wrap">
+    <div className="flex items-center gap-0.5 flex-wrap">
       {/* Font family */}
-      <FontDropdown current={s.fontFamily ?? 'serif'} onPick={(f) => patch({ fontFamily: f })} />
+      <button
+        ref={fontBtn}
+        onClick={(e) => { e.stopPropagation(); closeAll(); setFontOpen((v) => !v); }}
+        className="px-2 py-1 rounded-md hover:bg-white/10 transition flex items-center gap-1.5 text-[11px] text-ink-200 min-w-[90px]"
+        title="Font"
+      >
+        <Type size={11} />
+        <span className="truncate" style={{ fontFamily: currentFont.css }}>{currentFont.label}</span>
+        <ChevronDown size={9} className="opacity-60 ml-auto" />
+      </button>
+      <FontPicker
+        open={fontOpen}
+        anchor={fontBtn}
+        currentId={s.fontFamily ?? 'serif'}
+        onPick={(f) => { patch({ fontFamily: f }); setFontOpen(false); }}
+        onClose={() => setFontOpen(false)}
+      />
 
       <Divider />
 
-      {/* Bold / Italic */}
-      <Btn active={!!s.bold}   onClick={() => patch({ bold: !s.bold })}     title="Bold"><Bold size={12} /></Btn>
-      <Btn active={!!s.italic} onClick={() => patch({ italic: !s.italic })} title="Italic"><Italic size={12} /></Btn>
+      <ToggleBtn active={!!s.bold} onClick={() => patch({ bold: !s.bold })} title="Bold"><Bold size={12} /></ToggleBtn>
+      <ToggleBtn active={!!s.italic} onClick={() => patch({ italic: !s.italic })} title="Italic"><Italic size={12} /></ToggleBtn>
+      <ToggleBtn active={!!s.underline} onClick={() => patch({ underline: !s.underline })} title="Underline"><Underline size={12} /></ToggleBtn>
+      <ToggleBtn active={!!s.uppercase} onClick={() => patch({ uppercase: !s.uppercase })} title="Uppercase"><CaseUpper size={12} /></ToggleBtn>
 
       <Divider />
 
-      {/* Alignment */}
-      <Btn active={align === 'left'}   onClick={() => patch({ align: 'left' })}   title="Align left"><AlignLeft size={12} /></Btn>
-      <Btn active={align === 'center'} onClick={() => patch({ align: 'center' })} title="Align center"><AlignCenter size={12} /></Btn>
-      <Btn active={align === 'right'}  onClick={() => patch({ align: 'right' })}  title="Align right"><AlignRight size={12} /></Btn>
+      <ToggleBtn active={align === 'left'}   onClick={() => patch({ align: 'left' })}   title="Align left"><AlignLeft size={12} /></ToggleBtn>
+      <ToggleBtn active={align === 'center'} onClick={() => patch({ align: 'center' })} title="Align center"><AlignCenter size={12} /></ToggleBtn>
+      <ToggleBtn active={align === 'right'}  onClick={() => patch({ align: 'right' })}  title="Align right"><AlignRight size={12} /></ToggleBtn>
 
       <Divider />
 
       {/* Color */}
-      <div className="relative">
-        <button
-          onClick={() => { setColorOpen((v) => !v); setBgOpen(false); }}
-          className="p-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1"
-          title="Text color"
-        >
-          <span className="size-3 rounded-sm border border-white/20" style={{ background: s.color ?? '#ffffff' }} />
-        </button>
-        <ColorPopup
-          open={colorOpen}
-          value={s.color ?? '#ffffff'}
-          onChange={(c) => patch({ color: c })}
-          onClose={() => setColorOpen(false)}
-        />
-      </div>
+      <button
+        ref={colorBtn}
+        onClick={(e) => { e.stopPropagation(); closeAll(); setColorOpen((v) => !v); }}
+        className="p-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1"
+        title="Text color"
+      >
+        <span className="size-3.5 rounded-sm border border-white/20" style={{ background: s.color ?? '#ffffff' }} />
+      </button>
+      <ColorPopup
+        open={colorOpen}
+        anchor={colorBtn}
+        value={s.color ?? '#ffffff'}
+        onChange={(c) => patch({ color: c })}
+        onClose={() => setColorOpen(false)}
+      />
+
+      {/* Background */}
+      <button
+        ref={bgBtn}
+        onClick={(e) => { e.stopPropagation(); closeAll(); setBgOpen((v) => !v); }}
+        className="p-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1.5"
+        title="Card background"
+      >
+        <Palette size={12} className="text-ink-300" />
+        <span className="text-[10px] uppercase tracking-wider text-ink-300">{bg}</span>
+      </button>
+      <BgPopup
+        open={bgOpen}
+        anchor={bgBtn}
+        bg={bg}
+        bgColor={s.bgColor ?? '#9234ea'}
+        onPick={(p) => patch(p)}
+        onClose={() => setBgOpen(false)}
+      />
 
       <Divider />
 
-      {/* Background */}
-      <div className="relative">
-        <button
-          onClick={() => { setBgOpen((v) => !v); setColorOpen(false); }}
-          className="p-1.5 rounded-md hover:bg-white/10 transition flex items-center gap-1"
-          title="Card background"
-        >
-          <Palette size={12} className="text-ink-300" />
-          <span className="text-[10px] uppercase tracking-wider text-ink-300">{bg}</span>
-        </button>
-        <BgPopup
-          open={bgOpen}
-          bg={bg}
-          bgColor={s.bgColor ?? '#9234ea'}
-          onPick={(p) => patch(p)}
-          onClose={() => setBgOpen(false)}
+      {/* Font size */}
+      <button
+        ref={sizeBtn}
+        onClick={(e) => { e.stopPropagation(); closeAll(); setSizeOpen((v) => !v); }}
+        className="px-2 py-1 rounded-md hover:bg-white/10 transition flex items-center gap-1 text-[11px] text-ink-200 tabular-nums"
+        title="Font size"
+      >
+        <span className="text-[10px] text-ink-400">A</span>
+        <span>{Math.round((s.fontScale ?? 1) * 100)}%</span>
+      </button>
+      <FloatingPopup open={sizeOpen} anchorRef={sizeBtn} onClose={() => setSizeOpen(false)} width={220} align="center">
+        <SliderRow
+          label="Size"
+          value={s.fontScale ?? 1}
+          min={0.5} max={2.5} step={0.05}
+          format={(v) => `${Math.round(v * 100)}%`}
+          onChange={(v) => patch({ fontScale: v })}
         />
-      </div>
+        <div className="flex gap-1 mt-2">
+          {[0.7, 1.0, 1.4, 2.0].map((v) => (
+            <button key={v}
+              onClick={() => patch({ fontScale: v })}
+              className={cn(
+                'flex-1 px-2 py-1 rounded-md text-[10px] font-medium transition',
+                Math.abs((s.fontScale ?? 1) - v) < 0.01
+                  ? 'bg-accent-500/25 text-accent-100'
+                  : 'bg-white/5 text-ink-300 hover:bg-white/10',
+              )}
+            >{Math.round(v * 100)}%</button>
+          ))}
+        </div>
+      </FloatingPopup>
+
+      {/* Letter spacing */}
+      <button
+        ref={trackBtn}
+        onClick={(e) => { e.stopPropagation(); closeAll(); setTrackOpen((v) => !v); }}
+        className="p-1.5 rounded-md hover:bg-white/10 transition"
+        title="Letter spacing"
+      >
+        <MoveHorizontal size={12} className="text-ink-300" />
+      </button>
+      <FloatingPopup open={trackOpen} anchorRef={trackBtn} onClose={() => setTrackOpen(false)} width={240} align="center">
+        <SliderRow
+          label="Tracking"
+          value={s.letterSpacing ?? 0}
+          min={-0.05} max={0.35} step={0.01}
+          format={(v) => `${v.toFixed(2)} em`}
+          onChange={(v) => patch({ letterSpacing: v })}
+        />
+        <div className="flex gap-1 mt-2">
+          {[-0.02, 0, 0.05, 0.15].map((v) => (
+            <button key={v}
+              onClick={() => patch({ letterSpacing: v })}
+              className={cn(
+                'flex-1 px-2 py-1 rounded-md text-[10px] font-medium transition',
+                Math.abs((s.letterSpacing ?? 0) - v) < 0.005
+                  ? 'bg-accent-500/25 text-accent-100'
+                  : 'bg-white/5 text-ink-300 hover:bg-white/10',
+              )}
+            >{v >= 0 ? `+${v.toFixed(2)}` : v.toFixed(2)}</button>
+          ))}
+        </div>
+      </FloatingPopup>
+
+      {/* Shadow */}
+      <ToggleBtn active={!!s.shadow} onClick={() => patch({ shadow: !s.shadow })} title="Soft shadow"><Sun size={12} /></ToggleBtn>
     </div>
   );
 }
 
-function Btn({ active, onClick, children, title }: { active?: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
+// ---- Subviews ---------------------------------------------------------------
+
+function ToggleBtn({ active, onClick, children, title }: { active?: boolean; onClick: () => void; children: React.ReactNode; title?: string }) {
   return (
     <button
       onClick={(e) => { e.stopPropagation(); onClick(); }}
@@ -108,154 +332,194 @@ function Btn({ active, onClick, children, title }: { active?: boolean; onClick: 
 
 function Divider() { return <span className="w-px h-4 bg-white/10 mx-0.5" />; }
 
-function FontDropdown({ current, onPick }: { current: TextFontFamily; onPick: (f: TextFontFamily) => void }) {
-  const [open, setOpen] = useState(false);
+function SliderRow({
+  label, value, min, max, step, onChange, format,
+}: {
+  label: string;
+  value: number;
+  min: number; max: number; step: number;
+  onChange: (v: number) => void;
+  format?: (v: number) => string;
+}) {
   return (
-    <div className="relative">
-      <button
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
-        className="px-2 py-1 rounded-md hover:bg-white/10 transition flex items-center gap-1 text-[11px] text-ink-200"
-        title="Font"
-      >
-        <Type size={11} />
-        <span>{FONTS.find((f) => f.id === current)!.label}</span>
-      </button>
-      <AnimatePresence>
-        {open && (
-          <>
-            <div className="fixed inset-0 z-[80]" onClick={() => setOpen(false)} />
-            <motion.div
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.12 }}
-              className="absolute top-full mt-1 left-0 z-[81] glass-strong rounded-lg p-1 border border-white/10 shadow-panel w-[140px]"
-            >
-              {FONTS.map((f) => (
-                <button
-                  key={f.id}
-                  onClick={(e) => { e.stopPropagation(); onPick(f.id); setOpen(false); }}
-                  className={cn(
-                    'w-full text-left px-2.5 py-1.5 rounded-md text-sm hover:bg-white/[0.04]',
-                    current === f.id && 'bg-white/[0.04] text-accent-200',
-                  )}
-                  style={{ fontFamily: f.css }}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+    <div className="px-1">
+      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-ink-400 mb-1">
+        <span>{label}</span>
+        <span className="tabular-nums text-ink-200">{format ? format(value) : value}</span>
+      </div>
+      <input
+        type="range" min={min} max={max} step={step} value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full cursor-pointer"
+      />
     </div>
   );
 }
 
-const TEXT_COLORS = ['#ffffff', '#a855f7', '#3b82f6', '#10b981', '#f43f5e', '#f59e0b', '#06b6d4', '#ec4899', '#18181b'];
+// ---- Font picker -----------------------------------------------------------
 
-function ColorPopup({ open, value, onChange, onClose }: { open: boolean; value: string; onChange: (c: string) => void; onClose: () => void }) {
+function FontPicker({
+  open, anchor, currentId, onPick, onClose,
+}: {
+  open: boolean;
+  anchor: React.RefObject<HTMLElement>;
+  currentId: TextFontFamily;
+  onPick: (id: TextFontFamily) => void;
+  onClose: () => void;
+}) {
+  const categories = useRef(
+    FONTS.reduce<Record<string, FontDef[]>>((acc, f) => {
+      (acc[f.category] = acc[f.category] || []).push(f);
+      return acc;
+    }, {}),
+  ).current;
+
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-[80]" onClick={onClose} />
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="absolute top-full mt-1 left-0 z-[81] glass-strong rounded-lg p-2 border border-white/10 shadow-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="grid grid-cols-5 gap-1.5 mb-2">
-              {TEXT_COLORS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => onChange(c)}
-                  className={cn(
-                    'size-6 rounded-md border-2 transition',
-                    value === c ? 'border-white scale-110' : 'border-transparent opacity-80 hover:opacity-100',
-                  )}
-                  style={{ background: c }}
-                />
-              ))}
+    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={260} align="left">
+      <div className="max-h-[340px] overflow-y-auto pr-1">
+        {Object.entries(categories).map(([cat, fonts]) => (
+          <div key={cat} className="mb-2 last:mb-0">
+            <div className="px-2 pt-1.5 pb-1 text-[9px] uppercase tracking-[0.18em] text-ink-400">
+              {cat}
             </div>
-            <input
-              type="color"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              className="w-full h-6 rounded cursor-pointer"
-            />
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            {fonts.map((f) => (
+              <button
+                key={f.id}
+                onClick={() => onPick(f.id)}
+                className={cn(
+                  'w-full text-left px-2.5 py-1.5 rounded-md transition flex items-center justify-between gap-2',
+                  currentId === f.id ? 'bg-white/[0.06] text-accent-200' : 'hover:bg-white/[0.04] text-ink-100',
+                )}
+              >
+                <span className="text-[11px] text-ink-400 shrink-0 w-[80px] truncate">{f.label}</span>
+                <span className="text-[15px] truncate" style={{ fontFamily: f.css }}>Aa Bb 1</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </FloatingPopup>
   );
 }
 
-function BgPopup({
-  open, bg, bgColor, onPick, onClose,
+// ---- Color picker -----------------------------------------------------------
+
+const TEXT_COLORS = [
+  '#ffffff', '#f5f5f4', '#e7e5e4',
+  '#18181b', '#27272a', '#52525b',
+  '#a855f7', '#ec4899', '#f43f5e',
+  '#3b82f6', '#06b6d4', '#10b981',
+  '#84cc16', '#facc15', '#f59e0b',
+  '#f97316', '#dc2626', '#a16207',
+];
+
+function ColorPopup({
+  open, anchor, value, onChange, onClose,
 }: {
   open: boolean;
+  anchor: React.RefObject<HTMLElement>;
+  value: string;
+  onChange: (c: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={232} align="center">
+      <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-2">Text color</div>
+      <div className="grid grid-cols-6 gap-1.5 mb-2">
+        {TEXT_COLORS.map((c) => (
+          <button
+            key={c}
+            onClick={() => onChange(c)}
+            className={cn(
+              'size-7 rounded-md border-2 transition shadow-soft',
+              value.toLowerCase() === c.toLowerCase() ? 'border-white scale-110' : 'border-transparent opacity-90 hover:opacity-100 hover:scale-105',
+            )}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+      <div className="flex items-center gap-2 px-1 pt-1 border-t border-white/[0.06]">
+        <span className="text-[10px] uppercase tracking-wider text-ink-400">Custom</span>
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="flex-1 h-7 rounded cursor-pointer bg-transparent"
+        />
+        <span className="text-[10px] tabular-nums text-ink-300 font-mono">{value.toUpperCase()}</span>
+      </div>
+    </FloatingPopup>
+  );
+}
+
+// ---- BG picker --------------------------------------------------------------
+
+const BG_COLORS = [
+  '#9234ea', '#ec4899', '#f43f5e',
+  '#3b82f6', '#06b6d4', '#10b981',
+  '#facc15', '#f97316', '#18181b',
+];
+
+function BgPopup({
+  open, anchor, bg, bgColor, onPick, onClose,
+}: {
+  open: boolean;
+  anchor: React.RefObject<HTMLElement>;
   bg: TextBackground;
   bgColor: string;
   onPick: (p: Partial<TextStyle>) => void;
   onClose: () => void;
 }) {
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-[80]" onClick={onClose} />
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="absolute top-full mt-1 right-0 z-[81] glass-strong rounded-lg p-2 border border-white/10 shadow-panel w-[200px]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-1.5">Card style</div>
-            <div className="flex gap-1 mb-2">
-              {(['none', 'glass', 'solid'] as TextBackground[]).map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => onPick({ bg: opt })}
-                  className={cn(
-                    'flex-1 px-2 py-1.5 rounded-md text-[11px] font-medium capitalize transition',
-                    bg === opt ? 'bg-accent-500/25 text-accent-100' : 'bg-white/5 text-ink-200 hover:bg-white/10',
-                  )}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-            {bg === 'solid' && (
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-1.5">Color</div>
-                <div className="grid grid-cols-5 gap-1.5 mb-2">
-                  {TEXT_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => onPick({ bgColor: c })}
-                      className={cn(
-                        'size-6 rounded-md border-2 transition',
-                        bgColor === c ? 'border-white scale-110' : 'border-transparent opacity-80 hover:opacity-100',
-                      )}
-                      style={{ background: c }}
-                    />
-                  ))}
-                </div>
-                <input
-                  type="color"
-                  value={bgColor}
-                  onChange={(e) => onPick({ bgColor: e.target.value })}
-                  className="w-full h-6 rounded cursor-pointer"
-                />
-              </div>
+    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={240} align="center">
+      <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-1.5">Card style</div>
+      <div className="flex gap-1 mb-2">
+        {(['none', 'glass', 'solid'] as TextBackground[]).map((opt) => (
+          <button
+            key={opt}
+            onClick={() => onPick({ bg: opt })}
+            className={cn(
+              'flex-1 px-2 py-1.5 rounded-md text-[11px] font-medium capitalize transition',
+              bg === opt ? 'bg-accent-500/25 text-accent-100' : 'bg-white/5 text-ink-200 hover:bg-white/10',
             )}
-          </motion.div>
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+      {bg === 'solid' && (
+        <>
+          <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-1.5">Color</div>
+          <div className="grid grid-cols-5 gap-1.5 mb-2">
+            {BG_COLORS.map((c) => (
+              <button
+                key={c}
+                onClick={() => onPick({ bgColor: c })}
+                className={cn(
+                  'size-7 rounded-md border-2 transition shadow-soft',
+                  bgColor.toLowerCase() === c.toLowerCase() ? 'border-white scale-110' : 'border-transparent opacity-90 hover:opacity-100 hover:scale-105',
+                )}
+                style={{ background: c }}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2 px-1 pt-1 border-t border-white/[0.06]">
+            <span className="text-[10px] uppercase tracking-wider text-ink-400">Custom</span>
+            <input
+              type="color"
+              value={bgColor}
+              onChange={(e) => onPick({ bgColor: e.target.value })}
+              className="flex-1 h-7 rounded cursor-pointer bg-transparent"
+            />
+          </div>
         </>
       )}
-    </AnimatePresence>
+      {bg === 'glass' && (
+        <div className="px-1 pt-1 border-t border-white/[0.06] flex items-center gap-1.5">
+          <Sparkles size={10} className="text-accent-400" />
+          <span className="text-[10px] text-ink-400">Frosted, blurs whatever sits behind it.</span>
+        </div>
+      )}
+    </FloatingPopup>
   );
 }
