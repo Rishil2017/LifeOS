@@ -1,25 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue } from 'framer-motion';
 import {
-  Plus, X, Image as ImageIcon, Type, Maximize2, Minimize2, Trash2, Layers,
+  Plus, X, Maximize2, Minimize2, Trash2, Layers, Copy, Lock, Unlock,
+  ChevronUp, ChevronDown, RotateCcw, Loader2, Scissors, Sparkles,
 } from 'lucide-react';
 import { useDayStore } from '@/store/DayStore';
 import { storage } from '@/lib/storage';
 import { fileToDataUrl, cn } from '@/lib/utils';
-import type { VisionItem } from '@/types';
+import { removeImageBackground, blobToFile } from '@/lib/bgRemove';
+import type { TextStyle, VisionItem } from '@/types';
+import { AddContentMenu, type AddContentChoice } from './AddContentMenu';
+import { fontCss, TextStyleEditor } from './TextStyleEditor';
 
 /**
  * Canvas-style Vision Board.
  *
- * Items are positioned and sized in % of the board so the layout scales
- * with the container. Drag uses framer-motion's `useMotionValue` for x/y
- * with an explicit reset on drag end — this prevents the post-drag "jump"
- * that the previous implementation suffered from (the internal motion
- * values weren't being reset after a state update).
- *
- * Selection unlocks: 4 corner resize handles, quick size presets, delete.
- * Click outside any item to deselect. Selected item snaps to the highest
- * z-index automatically.
+ * Three content types: regular image · cutout (BG-removed) image · text card.
+ * All items support drag, free resize via 4 corner handles, rotation via the
+ * top handle, layering (front/back), duplicate, and lock. Cutout images
+ * render without a rectangular container so they feel physically placed.
  */
 export function VisionBoard({
   fullscreen = false,
@@ -33,32 +32,63 @@ export function VisionBoard({
   const {
     futureSelf, addVisionItem, updateVisionItem, removeVisionItem,
   } = useDayStore();
-  const [adding, setAdding] = useState<null | 'image' | 'text'>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [textDraft, setTextDraft] = useState('');
-  const [uploading, setUploading] = useState(false);
+  const [textInputOpen, setTextInputOpen] = useState(false);
+  const [bgRemoveStatus, setBgRemoveStatus] = useState<null | { phase: string; pct: number }>(null);
   const [focusItem, setFocusItem] = useState<VisionItem | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const cutoutFileRef = useRef<HTMLInputElement | null>(null);
 
-  const items = futureSelf.visionItems;
+  // Sort items by zIndex (default 0). Stable order by addedAt as tiebreaker.
+  const items = useMemo(() => {
+    return [...futureSelf.visionItems].sort((a, b) => {
+      const az = a.zIndex ?? 0;
+      const bz = b.zIndex ?? 0;
+      if (az !== bz) return az - bz;
+      return a.addedAt - b.addedAt;
+    });
+  }, [futureSelf.visionItems]);
+
   const selected = items.find((i) => i.id === selectedId);
 
-  // Slight randomized offset so newly added items don't perfectly stack.
   function nextPosition() {
     const off = (Math.random() - 0.5) * 18;
     return { x: 38 + off, y: 30 + off };
   }
+  function nextZ() {
+    const max = items.reduce((m, i) => Math.max(m, i.zIndex ?? 0), 0);
+    return max + 1;
+  }
 
   async function onImagePick(file: File) {
-    setUploading(true);
     const url = (await storage.uploadMedia(file)) ?? (await fileToDataUrl(file));
     const pos = nextPosition();
-    addVisionItem({
-      type: 'image', url, x: pos.x, y: pos.y, w: 26, h: 32,
-    });
-    setUploading(false);
-    setAdding(null);
+    addVisionItem({ type: 'image', url, x: pos.x, y: pos.y, w: 26, h: 32, zIndex: nextZ() });
+  }
+
+  async function onCutoutPick(file: File) {
+    setBgRemoveStatus({ phase: 'Preparing', pct: 0 });
+    try {
+      const cutoutBlob = await removeImageBackground(file, (phase, current, total) => {
+        const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+        setBgRemoveStatus({ phase, pct });
+      });
+      const cutoutFile = blobToFile(cutoutBlob, `cutout-${Date.now()}.png`);
+      const url = (await storage.uploadMedia(cutoutFile)) ?? (await fileToDataUrl(cutoutFile));
+      const pos = nextPosition();
+      addVisionItem({
+        type: 'image', url, cutout: true,
+        x: pos.x, y: pos.y, w: 26, h: 32, zIndex: nextZ(),
+      });
+    } catch (err) {
+      console.error('[cutout] failed', err);
+      alert('Could not remove background. Try a clearer image with a defined subject.');
+    } finally {
+      setBgRemoveStatus(null);
+    }
   }
 
   function onTextAdd() {
@@ -66,13 +96,46 @@ export function VisionBoard({
     if (!t) return;
     const pos = nextPosition();
     addVisionItem({
-      type: 'text', text: t, x: pos.x, y: pos.y, w: 28, h: 16,
+      type: 'text', text: t,
+      x: pos.x, y: pos.y, w: 28, h: 16,
+      zIndex: nextZ(),
+      textStyle: { fontFamily: 'serif', align: 'center', color: '#ffffff', bg: 'glass' },
     });
     setTextDraft('');
-    setAdding(null);
+    setTextInputOpen(false);
   }
 
-  // Esc closes focus / fullscreen / selection.
+  function onPickChoice(choice: AddContentChoice) {
+    setSelectedId(null);
+    if (choice === 'image') fileRef.current?.click();
+    else if (choice === 'cutout') cutoutFileRef.current?.click();
+    else if (choice === 'text') setTextInputOpen(true);
+  }
+
+  // ---- Toolbar actions ----
+  function bringToFront(item: VisionItem) {
+    const maxZ = items.reduce((m, i) => Math.max(m, i.zIndex ?? 0), 0);
+    updateVisionItem(item.id, { zIndex: maxZ + 1 });
+  }
+  function sendToBack(item: VisionItem) {
+    const minZ = items.reduce((m, i) => Math.min(m, i.zIndex ?? 0), 0);
+    updateVisionItem(item.id, { zIndex: minZ - 1 });
+  }
+  function duplicate(item: VisionItem) {
+    addVisionItem({
+      type: item.type, url: item.url, text: item.text, label: item.label,
+      x: clamp(item.x + 3, 0, 100 - item.w),
+      y: clamp(item.y + 3, 0, 100 - item.h),
+      w: item.w, h: item.h, rotation: item.rotation,
+      cutout: item.cutout, textStyle: item.textStyle,
+      zIndex: nextZ(),
+    });
+  }
+  function toggleLock(item: VisionItem) {
+    updateVisionItem(item.id, { locked: !item.locked });
+  }
+
+  // Esc + Delete keyboard handlers
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -80,17 +143,20 @@ export function VisionBoard({
         if (selectedId) { setSelectedId(null); return; }
         if (fullscreen && onClose) onClose();
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
-        const target = e.target as HTMLElement | null;
-        const inField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-        if (inField) return;
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
         e.preventDefault();
         removeVisionItem(selectedId);
         setSelectedId(null);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd' && selected) {
+        e.preventDefault();
+        duplicate(selected);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusItem, selectedId, fullscreen, onClose, removeVisionItem]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusItem, selectedId, fullscreen, onClose, selected]);
 
   const containerClass = fullscreen
     ? 'fixed inset-0 z-[65] bg-ink-950/95 backdrop-blur-2xl flex flex-col p-4 md:p-6'
@@ -105,15 +171,13 @@ export function VisionBoard({
             {fullscreen ? 'Focus mode' : 'The future, made visual'}
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0 relative">
           <button
-            onClick={() => { setAdding(adding === 'image' ? null : 'image'); setSelectedId(null); }}
-            className={cn('btn-soft text-xs', adding === 'image' && 'ring-1 ring-accent-500/40')}
-          ><ImageIcon size={12} /> Image</button>
-          <button
-            onClick={() => { setAdding(adding === 'text' ? null : 'text'); setSelectedId(null); }}
-            className={cn('btn-soft text-xs', adding === 'text' && 'ring-1 ring-accent-500/40')}
-          ><Type size={12} /> Text</button>
+            onClick={() => { setMenuOpen((v) => !v); setSelectedId(null); }}
+            className="btn-primary text-xs"
+          >
+            <Plus size={13} /> Add
+          </button>
           {!fullscreen && onExpand && (
             <button onClick={onExpand} className="btn-soft text-xs" title="Expand to fullscreen">
               <Maximize2 size={12} />
@@ -124,37 +188,42 @@ export function VisionBoard({
               <Minimize2 size={12} /> Close
             </button>
           )}
+          <AddContentMenu
+            open={menuOpen}
+            anchorClass="right-0 top-full"
+            onPick={onPickChoice}
+            onClose={() => setMenuOpen(false)}
+          />
         </div>
       </div>
 
+      {/* Hidden file inputs */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onImagePick(f);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={cutoutFileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onCutoutPick(f);
+          e.target.value = '';
+        }}
+      />
+
+      {/* Text input inline */}
       <AnimatePresence>
-        {adding === 'image' && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden mb-3"
-          >
-            <div className="p-3 rounded-2xl bg-white/[0.025] border border-white/[0.05] flex items-center gap-3">
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="btn-primary text-xs"
-                disabled={uploading}
-              >
-                <Plus size={12} /> {uploading ? 'Uploading…' : 'Pick image'}
-              </button>
-              <span className="text-[11px] text-ink-400">PNG, JPG, anything visual that pulls you forward.</span>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => e.target.files?.[0] && onImagePick(e.target.files[0])}
-              />
-            </div>
-          </motion.div>
-        )}
-        {adding === 'text' && (
+        {textInputOpen && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -166,10 +235,14 @@ export function VisionBoard({
                 autoFocus
                 value={textDraft}
                 onChange={(e) => setTextDraft(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && onTextAdd()}
-                placeholder='A word, a phrase. e.g. "Founder mode."'
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onTextAdd();
+                  if (e.key === 'Escape') setTextInputOpen(false);
+                }}
+                placeholder='A word, a phrase, a goal. e.g. "Founder mode."'
                 className="input"
               />
+              <button onClick={() => setTextInputOpen(false)} className="btn-soft text-xs">Cancel</button>
               <button onClick={onTextAdd} className="btn-primary text-xs">Add</button>
             </div>
           </motion.div>
@@ -181,7 +254,6 @@ export function VisionBoard({
         <div
           ref={boardRef}
           onPointerDown={(e) => {
-            // Deselect only if click landed on the board itself, not an item.
             if (e.target === e.currentTarget) setSelectedId(null);
           }}
           className={cn(
@@ -195,19 +267,18 @@ export function VisionBoard({
             height: fullscreen ? '100%' : undefined,
           }}
         >
-          {/* Subtle inner ambient */}
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute top-1/4 left-1/4 size-[280px] rounded-full bg-accent-500/[0.08] blur-3xl" />
             <div className="absolute bottom-1/4 right-1/4 size-[320px] rounded-full bg-accent-700/[0.08] blur-3xl" />
           </div>
 
-          {items.length === 0 && (
+          {items.length === 0 && !bgRemoveStatus && (
             <div className="absolute inset-0 grid place-items-center text-center px-6 pointer-events-none">
               <div>
                 <div className="text-4xl opacity-30 mb-3">✦</div>
                 <div className="text-sm text-ink-300">Your vision board is empty.</div>
                 <div className="text-[11px] text-ink-400 mt-1">
-                  Add images of the life you're building. Drag, resize, anything.
+                  Click <span className="text-accent-300 font-medium">+ Add</span> to drop images, cutouts, or text.
                 </div>
               </div>
             </div>
@@ -226,7 +297,7 @@ export function VisionBoard({
             />
           ))}
 
-          {/* Floating selection toolbar — quick size presets + delete */}
+          {/* Floating selection toolbar */}
           <AnimatePresence>
             {selected && (
               <SelectionToolbar
@@ -234,14 +305,47 @@ export function VisionBoard({
                 item={selected}
                 onUpdate={(patch) => updateVisionItem(selected.id, patch)}
                 onRemove={() => { removeVisionItem(selected.id); setSelectedId(null); }}
+                onFront={() => bringToFront(selected)}
+                onBack={() => sendToBack(selected)}
+                onDuplicate={() => duplicate(selected)}
+                onToggleLock={() => toggleLock(selected)}
               />
+            )}
+          </AnimatePresence>
+
+          {/* Background-removal progress overlay */}
+          <AnimatePresence>
+            {bgRemoveStatus && (
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                className="absolute inset-0 grid place-items-center bg-ink-950/80 backdrop-blur-sm z-[90]"
+              >
+                <div className="text-center max-w-sm px-6">
+                  <div className="relative size-16 mx-auto mb-4">
+                    <Loader2 size={64} className="animate-spin text-accent-400 absolute inset-0" />
+                    <Scissors size={20} className="absolute inset-0 m-auto text-accent-300" />
+                  </div>
+                  <div className="text-sm font-medium">Removing background…</div>
+                  <div className="text-[11px] text-ink-400 mt-1 capitalize">{bgRemoveStatus.phase}</div>
+                  <div className="mt-3 w-full h-1 rounded-full bg-white/5 overflow-hidden">
+                    <motion.div
+                      className="h-full bg-gradient-to-r from-accent-500 to-accent-400"
+                      animate={{ width: `${bgRemoveStatus.pct}%` }}
+                      transition={{ duration: 0.3 }}
+                    />
+                  </div>
+                  <div className="text-[10px] text-ink-400 mt-2">
+                    First run may take ~20–30s while the AI model downloads. After that it's seconds.
+                  </div>
+                </div>
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
 
         {!fullscreen && items.length > 0 && (
           <div className="mt-2 text-[10px] text-ink-400 text-center">
-            Click to select · drag to move · pull corners to resize · double-click to focus
+            Click to select · drag to move · corners to resize · top handle to rotate · double-click to focus
           </div>
         )}
       </div>
@@ -250,9 +354,7 @@ export function VisionBoard({
       <AnimatePresence>
         {focusItem && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="fixed inset-0 z-[80] bg-black/90 grid place-items-center p-6"
             onClick={() => setFocusItem(null)}
           >
@@ -268,12 +370,27 @@ export function VisionBoard({
               onClick={(e) => e.stopPropagation()}
             >
               {focusItem.type === 'image' && focusItem.url && (
-                <img src={focusItem.url} className="max-h-[80vh] max-w-[90vw] rounded-2xl object-contain" />
+                <img
+                  src={focusItem.url}
+                  className={cn(
+                    'max-h-[80vh] max-w-[90vw] object-contain',
+                    focusItem.cutout ? '' : 'rounded-2xl',
+                  )}
+                  style={focusItem.cutout ? {
+                    filter: 'drop-shadow(0 30px 60px rgba(0,0,0,0.55))',
+                  } : undefined}
+                />
               )}
               {focusItem.type === 'text' && (
                 <div
-                  className="font-serif text-center tracking-tight text-ink-100 leading-tight"
-                  style={{ fontSize: 'clamp(40px, 10vw, 120px)' }}
+                  className="text-center tracking-tight text-ink-100 leading-tight"
+                  style={{
+                    fontSize: 'clamp(40px, 10vw, 120px)',
+                    fontFamily: fontCss(focusItem.textStyle?.fontFamily),
+                    color: focusItem.textStyle?.color ?? '#ffffff',
+                    fontWeight: focusItem.textStyle?.bold ? 700 : 400,
+                    fontStyle: focusItem.textStyle?.italic ? 'italic' : 'normal',
+                  }}
                 >
                   {focusItem.text}
                 </div>
@@ -287,19 +404,13 @@ export function VisionBoard({
 }
 
 // =============================================================================
-// VisionItemBox — single draggable + resizable item
+// VisionItemBox — single draggable / resizable / rotatable item
 // =============================================================================
 
 type Corner = 'tl' | 'tr' | 'bl' | 'br';
 
 function VisionItemBox({
-  item,
-  boardRef,
-  selected,
-  onSelect,
-  onUpdate,
-  onRemove,
-  onFocus,
+  item, boardRef, selected, onSelect, onUpdate, onRemove, onFocus,
 }: {
   item: VisionItem;
   boardRef: React.RefObject<HTMLDivElement>;
@@ -309,12 +420,12 @@ function VisionItemBox({
   onRemove: () => void;
   onFocus: () => void;
 }) {
-  // Motion values used by framer-motion's drag — manually reset to 0 after
-  // each drag so the next render's `left/top` is correct (no jump).
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const locked = !!item.locked;
 
   const handleDragEnd = useCallback(() => {
     setDragging(false);
@@ -324,14 +435,17 @@ function VisionItemBox({
     const dy = (y.get() / rect.height) * 100;
     const nx = clamp(item.x + dx, 0, 100 - item.w);
     const ny = clamp(item.y + dy, 0, 100 - item.h);
-    // Reset BEFORE state update so framer-motion doesn't keep the offset.
     x.set(0); y.set(0);
     onUpdate({ x: nx, y: ny });
   }, [boardRef, item, onUpdate, x, y]);
 
+  const txt = item.textStyle ?? {};
+  const txtBg = txt.bg ?? 'glass';
+
   return (
     <motion.div
-      drag={!resizing}
+      data-vision-item={item.id}
+      drag={!resizing && !rotating && !locked}
       dragMomentum={false}
       dragElastic={0}
       dragConstraints={boardRef}
@@ -339,11 +453,11 @@ function VisionItemBox({
       onDragEnd={handleDragEnd}
       onPointerDown={(e) => { e.stopPropagation(); onSelect(); }}
       onDoubleClick={(e) => { e.stopPropagation(); onFocus(); }}
-      whileHover={!selected && !dragging ? { scale: 1.015 } : undefined}
+      whileHover={!selected && !dragging && !locked ? { scale: 1.015 } : undefined}
       transition={{ type: 'spring', damping: 30, stiffness: 350 }}
       className={cn(
         'absolute group',
-        dragging ? 'cursor-grabbing' : 'cursor-grab',
+        locked ? 'cursor-default' : dragging ? 'cursor-grabbing' : 'cursor-grab',
       )}
       style={{
         left: `${item.x}%`,
@@ -352,41 +466,83 @@ function VisionItemBox({
         height: `${item.h}%`,
         x, y,
         rotate: item.rotation ?? 0,
-        zIndex: selected || dragging ? 60 : 1,
+        zIndex: (selected || dragging) ? 1000 : (item.zIndex ?? 1),
         touchAction: 'none',
       }}
     >
-      <div
-        className={cn(
-          'relative w-full h-full rounded-xl overflow-hidden bg-ink-900 shadow-panel border',
-          selected
-            ? 'border-accent-500/80 ring-2 ring-accent-500/30'
-            : 'border-white/10',
-        )}
-      >
-        {item.type === 'image' && item.url && (
+      {/* Content */}
+      {item.type === 'image' && item.url && item.cutout ? (
+        // Cutout: no box, no border. Soft, deep drop-shadow so it feels placed.
+        <img
+          src={item.url}
+          alt=""
+          className="object-contain w-full h-full pointer-events-none select-none"
+          draggable={false}
+          style={{
+            filter: selected
+              ? 'drop-shadow(0 18px 30px rgba(0,0,0,0.55)) drop-shadow(0 0 0 rgba(168,85,247,0.0))'
+              : 'drop-shadow(0 14px 24px rgba(0,0,0,0.5)) drop-shadow(0 6px 8px rgba(0,0,0,0.35))',
+          }}
+        />
+      ) : item.type === 'image' && item.url ? (
+        <div
+          className={cn(
+            'relative w-full h-full rounded-xl overflow-hidden bg-ink-900 shadow-panel border',
+            selected ? 'border-accent-500/80 ring-2 ring-accent-500/30' : 'border-white/10',
+          )}
+        >
           <img
             src={item.url}
             alt={item.label ?? ''}
             className="object-cover w-full h-full pointer-events-none select-none"
             draggable={false}
           />
-        )}
-        {item.type === 'text' && (
-          <div className="w-full h-full grid place-items-center p-3 bg-gradient-to-br from-ink-900 to-ink-850">
+        </div>
+      ) : item.type === 'text' ? (
+        <div
+          className={cn(
+            'relative w-full h-full rounded-xl overflow-hidden',
+            txtBg === 'glass' && 'glass-strong',
+            txtBg !== 'none' && 'shadow-panel border',
+            selected
+              ? 'border-accent-500/80 ring-2 ring-accent-500/30'
+              : txtBg !== 'none' ? 'border-white/10' : 'border-transparent',
+          )}
+          style={{
+            background: txtBg === 'solid' ? (txt.bgColor ?? '#9234ea') : undefined,
+          }}
+        >
+          <div
+            className="w-full h-full grid p-3"
+            style={{
+              alignItems: 'center',
+              justifyItems: txt.align === 'left' ? 'start' : txt.align === 'right' ? 'end' : 'center',
+            }}
+          >
             <div
-              className="font-serif text-center tracking-tight text-ink-100 leading-tight"
-              style={{ fontSize: 'clamp(11px, 2.6vw, 28px)' }}
+              className="tracking-tight leading-tight"
+              style={{
+                fontFamily: fontCss(txt.fontFamily),
+                fontWeight: txt.bold ? 700 : 400,
+                fontStyle: txt.italic ? 'italic' : 'normal',
+                color: txt.color ?? '#ffffff',
+                textAlign: txt.align ?? 'center',
+                fontSize: 'clamp(11px, 2.6vw, 28px)',
+              }}
             >
               {item.text}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      ) : null}
 
-      {/* Resize handles — only when selected */}
-      {selected && !dragging && (
+      {/* Selection chrome (only when selected and not locked) */}
+      {selected && !locked && !dragging && (
         <>
+          {/* Rotation handle — sits above the item */}
+          <RotationHandle item={item} onUpdate={onUpdate} setRotating={setRotating} />
+
+          {/* 4 resize handles */}
           <ResizeHandle corner="tl" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
           <ResizeHandle corner="tr" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
           <ResizeHandle corner="bl" item={item} boardRef={boardRef} onUpdate={onUpdate} setResizing={setResizing} />
@@ -394,7 +550,14 @@ function VisionItemBox({
         </>
       )}
 
-      {/* Hover delete (also available in toolbar) */}
+      {/* Locked badge */}
+      {locked && selected && (
+        <div className="absolute -top-2.5 -left-2.5 size-6 grid place-items-center rounded-full bg-ink-950 border border-white/20 shadow-soft">
+          <Lock size={11} className="text-accent-300" />
+        </div>
+      )}
+
+      {/* Hover quick-remove */}
       <button
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); onRemove(); }}
@@ -413,11 +576,7 @@ function VisionItemBox({
 // =============================================================================
 
 function ResizeHandle({
-  corner,
-  item,
-  boardRef,
-  onUpdate,
-  setResizing,
+  corner, item, boardRef, onUpdate, setResizing,
 }: {
   corner: Corner;
   item: VisionItem;
@@ -436,12 +595,10 @@ function ResizeHandle({
     if (!start) return;
     const dxPct = ((e.clientX - start.mouseX) / start.boardW) * 100;
     const dyPct = ((e.clientY - start.mouseY) / start.boardH) * 100;
-
     let nx = start.x, ny = start.y, nw = start.w, nh = start.h;
     const MIN = 6;
-    const right  = start.x + start.w;     // fixed when dragging left edge
-    const bottom = start.y + start.h;     // fixed when dragging top edge
-
+    const right = start.x + start.w;
+    const bottom = start.y + start.h;
     switch (corner) {
       case 'br':
         nw = clamp(start.w + dxPct, MIN, 100 - start.x);
@@ -509,7 +666,65 @@ function ResizeHandle({
 }
 
 // =============================================================================
-// SelectionToolbar — appears above selected item; quick presets + delete
+// RotationHandle — drag to rotate around the item's center
+// =============================================================================
+
+function RotationHandle({
+  item, onUpdate, setRotating,
+}: {
+  item: VisionItem;
+  onUpdate: (patch: Partial<VisionItem>) => void;
+  setRotating: (b: boolean) => void;
+}) {
+  const startRef = useRef<{ angle: number; cx: number; cy: number; original: number } | null>(null);
+
+  const onMove = useCallback((e: PointerEvent) => {
+    const s = startRef.current;
+    if (!s) return;
+    const currentAngle = Math.atan2(e.clientY - s.cy, e.clientX - s.cx) * (180 / Math.PI);
+    const delta = currentAngle - s.angle;
+    let rot = (s.original + delta) % 360;
+    if (rot < 0) rot += 360;
+    onUpdate({ rotation: rot });
+  }, [onUpdate]);
+
+  const onUp = useCallback(() => {
+    startRef.current = null;
+    setRotating(false);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  }, [onMove, setRotating]);
+
+  function onDown(e: React.PointerEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    const itemEl = (e.currentTarget as HTMLElement).closest('[data-vision-item]') as HTMLElement | null;
+    if (!itemEl) return;
+    const rect = itemEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const angle = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+    startRef.current = { angle, cx, cy, original: item.rotation ?? 0 };
+    setRotating(true);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  return (
+    <span
+      onPointerDown={onDown}
+      className="absolute left-1/2 -top-7 -translate-x-1/2 size-4 rounded-full bg-accent-500 border-2 border-white shadow-soft cursor-grab active:cursor-grabbing z-10"
+      style={{ touchAction: 'none' }}
+      title="Drag to rotate"
+    >
+      {/* Stem line */}
+      <span className="absolute left-1/2 top-full -translate-x-1/2 h-3.5 w-px bg-accent-500" />
+    </span>
+  );
+}
+
+// =============================================================================
+// SelectionToolbar — floats above the selected item with size + actions
 // =============================================================================
 
 const SIZE_PRESETS: { label: string; w: number; h: number }[] = [
@@ -520,20 +735,21 @@ const SIZE_PRESETS: { label: string; w: number; h: number }[] = [
 ];
 
 function SelectionToolbar({
-  item,
-  onUpdate,
-  onRemove,
+  item, onUpdate, onRemove, onFront, onBack, onDuplicate, onToggleLock,
 }: {
   item: VisionItem;
   onUpdate: (patch: Partial<VisionItem>) => void;
   onRemove: () => void;
+  onFront: () => void;
+  onBack: () => void;
+  onDuplicate: () => void;
+  onToggleLock: () => void;
 }) {
-  // Float just above the item. Use the item's % coordinates to anchor.
-  const top = Math.max(0, item.y - 6); // 6% above the top edge
-  const left = item.x + item.w / 2;
+  const top = Math.max(0, item.y - 9);
+  const left = clamp(item.x + item.w / 2, 18, 82);
+  const locked = !!item.locked;
 
   function applyPreset(p: { w: number; h: number }) {
-    // Keep the item visually centered on its current centroid when resizing.
     const cx = item.x + item.w / 2;
     const cy = item.y + item.h / 2;
     const nw = Math.min(p.w, 100);
@@ -550,32 +766,95 @@ function SelectionToolbar({
       exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute z-[70] -translate-x-1/2 flex items-center gap-0.5 p-1 rounded-xl
-                 glass-strong shadow-panel border border-white/10"
+      className="absolute z-[70] -translate-x-1/2 flex flex-col gap-1.5 p-1.5 rounded-xl
+                 glass-strong shadow-panel border border-white/10
+                 max-w-[calc(100%-1rem)]"
       style={{ top: `${top}%`, left: `${left}%` }}
     >
-      <Layers size={11} className="text-ink-400 mx-1.5" />
-      {SIZE_PRESETS.map((p) => (
-        <button
-          key={p.label}
-          onClick={(e) => { e.stopPropagation(); applyPreset(p); }}
-          className="px-2 py-1 text-[10px] font-semibold rounded-lg hover:bg-white/10 transition text-ink-200 hover:text-white"
+      {/* Row 1 — universal controls */}
+      <div className="flex items-center gap-0.5">
+        {!locked && (
+          <>
+            <span className="flex items-center mx-1">
+              <Layers size={11} className="text-ink-400" />
+            </span>
+            {SIZE_PRESETS.map((p) => (
+              <button
+                key={p.label}
+                onClick={() => applyPreset(p)}
+                className="px-1.5 py-1 text-[10px] font-semibold rounded-lg hover:bg-white/10 transition text-ink-200 hover:text-white"
+              >{p.label}</button>
+            ))}
+            <Divider />
+            <ToolBtn onClick={onFront} title="Bring to front"><ChevronUp size={12} /></ToolBtn>
+            <ToolBtn onClick={onBack} title="Send to back"><ChevronDown size={12} /></ToolBtn>
+            <Divider />
+            <ToolBtn onClick={onDuplicate} title="Duplicate (⌘D)"><Copy size={12} /></ToolBtn>
+            {item.rotation ? (
+              <ToolBtn onClick={() => onUpdate({ rotation: 0 })} title="Reset rotation">
+                <RotateCcw size={12} />
+              </ToolBtn>
+            ) : null}
+          </>
+        )}
+        <ToolBtn
+          onClick={onToggleLock}
+          active={locked}
+          title={locked ? 'Unlock' : 'Lock'}
         >
-          {p.label}
-        </button>
-      ))}
-      <span className="w-px h-4 bg-white/10 mx-0.5" />
-      <button
-        onClick={(e) => { e.stopPropagation(); onRemove(); }}
-        className="p-1.5 rounded-lg hover:bg-rose-500/15 hover:text-rose-300 text-ink-300 transition"
-        aria-label="Delete"
-      ><Trash2 size={12} /></button>
+          {locked ? <Lock size={12} /> : <Unlock size={12} />}
+        </ToolBtn>
+        <Divider />
+        <ToolBtn onClick={onRemove} title="Delete" danger><Trash2 size={12} /></ToolBtn>
+      </div>
+
+      {/* Row 2 — text styling (only for text items, when unlocked) */}
+      {item.type === 'text' && !locked && (
+        <div className="px-1 py-1 border-t border-white/[0.06]">
+          <TextStyleEditor
+            value={item.textStyle}
+            onChange={(next) => onUpdate({ textStyle: next })}
+          />
+        </div>
+      )}
+
+      {item.cutout && !locked && (
+        <div className="px-2 pt-1 border-t border-white/[0.06] flex items-center gap-1.5">
+          <Sparkles size={10} className="text-accent-400" />
+          <span className="text-[10px] text-ink-400">Cutout · floats with soft shadow</span>
+        </div>
+      )}
     </motion.div>
   );
 }
 
-// =============================================================================
-
-function clamp(v: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, v));
+function ToolBtn({
+  children, onClick, title, active, danger,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  title?: string;
+  active?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      className={cn(
+        'p-1.5 rounded-lg transition',
+        active
+          ? 'bg-accent-500/25 text-accent-100'
+          : danger
+          ? 'text-ink-300 hover:bg-rose-500/15 hover:text-rose-300'
+          : 'text-ink-300 hover:bg-white/10 hover:text-white',
+      )}
+    >
+      {children}
+    </button>
+  );
 }
+
+function Divider() { return <span className="w-px h-4 bg-white/10 mx-0.5" />; }
+
+function clamp(v: number, min: number, max: number) { return Math.max(min, Math.min(max, v)); }

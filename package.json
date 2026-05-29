@@ -10,6 +10,7 @@
     "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
+    "@imgly/background-removal": "^1.4.5",
     "@supabase/supabase-js": "^2.45.4",
     "@tiptap/extension-highlight": "^2.6.6",
     "@tiptap/extension-placeholder": "^2.6.6",

@@ -9,6 +9,11 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // @imgly/background-removal ships its own WASM + ONNX assets and shouldn't
+  // be processed by Vite's optimizer — let it load its own runtime assets.
+  optimizeDeps: {
+    exclude: ['@imgly/background-removal'],
+  },
   build: {
     target: 'es2020',
     cssCodeSplit: true,

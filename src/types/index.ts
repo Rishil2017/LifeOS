@@ -138,6 +138,20 @@ export interface IdentityStatement {
 
 export type VisionItemType = 'image' | 'text';
 
+export type TextFontFamily = 'serif' | 'sans' | 'display' | 'mono';
+export type TextAlign = 'left' | 'center' | 'right';
+export type TextBackground = 'none' | 'glass' | 'solid';
+
+export interface TextStyle {
+  fontFamily?: TextFontFamily;
+  bold?: boolean;
+  italic?: boolean;
+  align?: TextAlign;
+  color?: string;
+  bg?: TextBackground;
+  bgColor?: string;
+}
+
 export interface VisionItem {
   id: string;
   type: VisionItemType;
@@ -153,6 +167,17 @@ export interface VisionItem {
   rotation?: number;
   accent?: string;     // optional text-card color
   addedAt: number;
+
+  // ---- Enhancements ----
+  /** Background-removed image — render as a free-floating cutout with a soft
+   *  drop shadow and no rectangular container. */
+  cutout?: boolean;
+  /** Stacking order. Larger = on top. Defaults to insertion order. */
+  zIndex?: number;
+  /** Locked items can't be dragged, resized or rotated until unlocked. */
+  locked?: boolean;
+  /** Per-item text styling (only meaningful when type === 'text'). */
+  textStyle?: TextStyle;
 }
 
 export interface ProofMoment {
