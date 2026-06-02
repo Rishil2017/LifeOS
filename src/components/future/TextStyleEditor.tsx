@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -49,50 +49,114 @@ export function fontCss(family?: TextFontFamily): string {
 }
 
 // =============================================================================
-// Floating popup helper — portals to body, fixed-positioned, auto-flips.
+// Floating popup helper — portals to <body>, fixed-positioned, OPAQUE, and
+// **avoidance-aware**: it scores a list of candidate positions (above the
+// toolbar, below the toolbar, beside the subject, etc.) and picks the first
+// one that (a) stays inside the viewport and (b) doesn't overlap the subject
+// being edited. That eliminates the "popup landing on top of my CEO text"
+// problem entirely — the popup hops out of the way instead.
 // =============================================================================
 
 function FloatingPopup({
-  open, anchorRef, onClose, width, align = 'left', children,
+  open, anchorRef, avoidId, onClose, width = 240, estimatedHeight = 280, children,
 }: {
   open: boolean;
   anchorRef: React.RefObject<HTMLElement>;
+  /** data-vision-item id of the element the popup must NOT overlap. */
+  avoidId?: string;
   onClose: () => void;
   width?: number;
-  align?: 'left' | 'right' | 'center';
+  /** Used for first-frame collision math before the popup measures itself. */
+  estimatedHeight?: number;
   children: React.ReactNode;
 }) {
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    if (!open || !anchorRef.current) return;
-    function place() {
-      const r = anchorRef.current?.getBoundingClientRect();
-      if (!r) return;
-      const w = width ?? 240;
-      let left = r.left;
-      if (align === 'right') left = r.right - w;
-      if (align === 'center') left = r.left + r.width / 2 - w / 2;
-      // Clamp to viewport.
-      const maxLeft = window.innerWidth - w - 12;
-      left = Math.max(12, Math.min(maxLeft, left));
-      let top = r.bottom + 6;
-      // If popup would overflow bottom, flip to above the anchor.
-      const popupH = ref.current?.offsetHeight ?? 260;
-      if (top + popupH > window.innerHeight - 12) {
-        top = Math.max(12, r.top - popupH - 6);
-      }
-      setCoords({ top, left });
+  const place = useCallback(() => {
+    if (!anchorRef.current) return;
+    const a = anchorRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const PAD = 12;
+    const GAP = 8;
+
+    const popupH = ref.current?.offsetHeight || estimatedHeight;
+    const popupW = width;
+
+    let avoid: DOMRect | null = null;
+    if (avoidId) {
+      const el = document.querySelector(`[data-vision-item="${avoidId}"]`) as HTMLElement | null;
+      if (el) avoid = el.getBoundingClientRect();
     }
+
+    function fits(top: number, left: number): boolean {
+      if (top < PAD || top + popupH > vh - PAD) return false;
+      if (left < PAD || left + popupW > vw - PAD) return false;
+      if (avoid) {
+        const overlaps = !(
+          left + popupW <= avoid.left ||
+          left >= avoid.right ||
+          top + popupH <= avoid.top ||
+          top >= avoid.bottom
+        );
+        if (overlaps) return false;
+      }
+      return true;
+    }
+
+    const anchorCenterX = a.left + a.width / 2;
+    // Candidate slots in priority order. The first 4 hug the anchor (the
+    // button the user just clicked); the next 4 hug the subject edges so we
+    // can flee further if the anchor-anchored slots collide.
+    const candidates: Array<{ top: number; left: number; tag: string }> = [
+      // 1. Below anchor (Figma-style default)
+      { top: a.bottom + GAP,         left: anchorCenterX - popupW / 2, tag: 'below-anchor' },
+      // 2. Above anchor
+      { top: a.top - popupH - GAP,   left: anchorCenterX - popupW / 2, tag: 'above-anchor' },
+    ];
+    if (avoid) {
+      candidates.push(
+        // 3. Right of subject
+        { top: Math.max(PAD, avoid.top), left: avoid.right + GAP,             tag: 'right-of-subject' },
+        // 4. Left of subject
+        { top: Math.max(PAD, avoid.top), left: avoid.left - popupW - GAP,     tag: 'left-of-subject' },
+        // 5. Below subject
+        { top: avoid.bottom + GAP,       left: anchorCenterX - popupW / 2,    tag: 'below-subject' },
+        // 6. Above subject (above toolbar)
+        { top: avoid.top - popupH - GAP, left: anchorCenterX - popupW / 2,    tag: 'above-subject' },
+      );
+    }
+
+    for (const c of candidates) {
+      const left = Math.max(PAD, Math.min(vw - popupW - PAD, c.left));
+      const top  = Math.max(PAD, Math.min(vh - popupH - PAD, c.top));
+      if (fits(top, left)) {
+        setCoords({ top, left });
+        return;
+      }
+    }
+
+    // Last-resort fallback — pin to top-right corner so it's at least visible.
+    setCoords({ top: PAD, left: Math.max(PAD, vw - popupW - PAD) });
+  }, [anchorRef, avoidId, estimatedHeight, width]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    // Initial place using estimated height.
     place();
+    // Re-place after the popup has actually mounted and measured itself —
+    // catches cases where the real height is much larger or smaller than the
+    // estimate (e.g. font picker with categories vs. compact size popup).
+    const id = requestAnimationFrame(() => place());
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
     return () => {
+      cancelAnimationFrame(id);
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
     };
-  }, [open, anchorRef, width, align]);
+  }, [open, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,13 +183,21 @@ function FloatingPopup({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -4, scale: 0.97 }}
           transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-          className="glass-strong rounded-xl border border-white/10 shadow-panel p-2"
+          // Fully opaque background so the subject can't bleed through visually
+          // even when the popup happens to overlap.
+          className="rounded-xl border border-white/12 shadow-panel p-2"
           style={{
             position: 'fixed',
             top: coords.top,
             left: coords.left,
             width: width,
-            zIndex: 99999,
+            // 2147483646 is just below the max safe int — guarantees nothing
+            // in the page (modals, tooltips, fullscreen overlays) can sit
+            // above us.
+            zIndex: 2147483646,
+            background: 'rgb(14 14 21)',
+            backdropFilter: 'blur(40px)',
+            WebkitBackdropFilter: 'blur(40px)',
           }}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -142,10 +214,12 @@ function FloatingPopup({
 // =============================================================================
 
 export function TextStyleEditor({
-  value, onChange,
+  value, onChange, avoidId,
 }: {
   value: TextStyle | undefined;
   onChange: (next: TextStyle) => void;
+  /** data-vision-item id that popups should not overlap (the selected item). */
+  avoidId?: string;
 }) {
   const s = value ?? {};
   const align: TextAlign = s.align ?? 'center';
@@ -184,6 +258,7 @@ export function TextStyleEditor({
       <FontPicker
         open={fontOpen}
         anchor={fontBtn}
+        avoidId={avoidId}
         currentId={s.fontFamily ?? 'serif'}
         onPick={(f) => { patch({ fontFamily: f }); setFontOpen(false); }}
         onClose={() => setFontOpen(false)}
@@ -216,6 +291,7 @@ export function TextStyleEditor({
       <ColorPopup
         open={colorOpen}
         anchor={colorBtn}
+        avoidId={avoidId}
         value={s.color ?? '#ffffff'}
         onChange={(c) => patch({ color: c })}
         onClose={() => setColorOpen(false)}
@@ -234,6 +310,7 @@ export function TextStyleEditor({
       <BgPopup
         open={bgOpen}
         anchor={bgBtn}
+        avoidId={avoidId}
         bg={bg}
         bgColor={s.bgColor ?? '#9234ea'}
         onPick={(p) => patch(p)}
@@ -252,7 +329,7 @@ export function TextStyleEditor({
         <span className="text-[10px] text-ink-400">A</span>
         <span>{Math.round((s.fontScale ?? 1) * 100)}%</span>
       </button>
-      <FloatingPopup open={sizeOpen} anchorRef={sizeBtn} onClose={() => setSizeOpen(false)} width={220} align="center">
+      <FloatingPopup open={sizeOpen} anchorRef={sizeBtn} avoidId={avoidId} onClose={() => setSizeOpen(false)} width={220} estimatedHeight={120}>
         <SliderRow
           label="Size"
           value={s.fontScale ?? 1}
@@ -284,7 +361,7 @@ export function TextStyleEditor({
       >
         <MoveHorizontal size={12} className="text-ink-300" />
       </button>
-      <FloatingPopup open={trackOpen} anchorRef={trackBtn} onClose={() => setTrackOpen(false)} width={240} align="center">
+      <FloatingPopup open={trackOpen} anchorRef={trackBtn} avoidId={avoidId} onClose={() => setTrackOpen(false)} width={240} estimatedHeight={120}>
         <SliderRow
           label="Tracking"
           value={s.letterSpacing ?? 0}
@@ -359,10 +436,11 @@ function SliderRow({
 // ---- Font picker -----------------------------------------------------------
 
 function FontPicker({
-  open, anchor, currentId, onPick, onClose,
+  open, anchor, avoidId, currentId, onPick, onClose,
 }: {
   open: boolean;
   anchor: React.RefObject<HTMLElement>;
+  avoidId?: string;
   currentId: TextFontFamily;
   onPick: (id: TextFontFamily) => void;
   onClose: () => void;
@@ -375,7 +453,7 @@ function FontPicker({
   ).current;
 
   return (
-    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={260} align="left">
+    <FloatingPopup open={open} anchorRef={anchor} avoidId={avoidId} onClose={onClose} width={260} estimatedHeight={360}>
       <div className="max-h-[340px] overflow-y-auto pr-1">
         {Object.entries(categories).map(([cat, fonts]) => (
           <div key={cat} className="mb-2 last:mb-0">
@@ -414,16 +492,17 @@ const TEXT_COLORS = [
 ];
 
 function ColorPopup({
-  open, anchor, value, onChange, onClose,
+  open, anchor, avoidId, value, onChange, onClose,
 }: {
   open: boolean;
   anchor: React.RefObject<HTMLElement>;
+  avoidId?: string;
   value: string;
   onChange: (c: string) => void;
   onClose: () => void;
 }) {
   return (
-    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={232} align="center">
+    <FloatingPopup open={open} anchorRef={anchor} avoidId={avoidId} onClose={onClose} width={232} estimatedHeight={220}>
       <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-2">Text color</div>
       <div className="grid grid-cols-6 gap-1.5 mb-2">
         {TEXT_COLORS.map((c) => (
@@ -461,17 +540,18 @@ const BG_COLORS = [
 ];
 
 function BgPopup({
-  open, anchor, bg, bgColor, onPick, onClose,
+  open, anchor, avoidId, bg, bgColor, onPick, onClose,
 }: {
   open: boolean;
   anchor: React.RefObject<HTMLElement>;
+  avoidId?: string;
   bg: TextBackground;
   bgColor: string;
   onPick: (p: Partial<TextStyle>) => void;
   onClose: () => void;
 }) {
   return (
-    <FloatingPopup open={open} anchorRef={anchor} onClose={onClose} width={240} align="center">
+    <FloatingPopup open={open} anchorRef={anchor} avoidId={avoidId} onClose={onClose} width={240} estimatedHeight={bg === 'solid' ? 280 : 140}>
       <div className="text-[10px] uppercase tracking-wider text-ink-400 px-1 mb-1.5">Card style</div>
       <div className="flex gap-1 mb-2">
         {(['none', 'glass', 'solid'] as TextBackground[]).map((opt) => (

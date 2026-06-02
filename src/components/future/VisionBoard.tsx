@@ -952,6 +952,7 @@ function SelectionToolbar({
           <TextStyleEditor
             value={item.textStyle}
             onChange={(next) => onUpdate({ textStyle: next })}
+            avoidId={item.id}
           />
         </div>
       )}
