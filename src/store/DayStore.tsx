@@ -16,6 +16,7 @@ import { storage } from '@/lib/storage';
 import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
+import { generateAprilDemo, DEMO_SEED_KEY, isAprilDemoDate, APRIL_2026_PREFIX } from '@/lib/demoData';
 import {
   applyAccentPalette, clearAccentOverrides,
   generateSolidPalette, generateGradientPalette, isValidHex,
@@ -102,6 +103,9 @@ interface Ctx {
   settingsOpen: boolean;
   setSettingsOpen: (b: boolean) => void;
 
+  // Demo data control
+  clearAprilDemo: () => void;
+
   // Sync status
   syncing: boolean;
 }
@@ -178,15 +182,56 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   // Cloud hydration — runs whenever the auth state changes (login, logout).
   // ---------------------------------------------------------------------------
   const hydrateAll = useCallback(async () => {
-    if (!supabaseEnabled) return;
     setSyncing(true);
     try {
-      const [d, h, hl, p] = await Promise.all([
-        storage.hydrateDaysFromCloud(),
-        storage.hydrateHabitsFromCloud(),
-        storage.hydrateHabitLogsFromCloud(),
-        storage.hydratePrefsFromCloud(),
-      ]);
+      // Load from cloud when configured, otherwise pull the local snapshot.
+      let d: Record<DateKey, DayData>;
+      let h: Habit[];
+      let hl: HabitLogs;
+      let p: AppPrefs;
+      if (supabaseEnabled) {
+        [d, h, hl, p] = await Promise.all([
+          storage.hydrateDaysFromCloud(),
+          storage.hydrateHabitsFromCloud(),
+          storage.hydrateHabitLogsFromCloud(),
+          storage.hydratePrefsFromCloud(),
+        ]);
+      } else {
+        d  = storage.loadAllDays();
+        h  = storage.loadHabits();
+        hl = storage.loadHabitLogs();
+        p  = storage.loadPrefs();
+      }
+
+      // ----- One-time April 2026 showcase seed -----
+      if (!localStorage.getItem(DEMO_SEED_KEY) && !Object.keys(d).some(isAprilDemoDate)) {
+        const demo = generateAprilDemo();
+        Object.values(demo.days).forEach((day) => {
+          storage.saveDay(day);
+          d[day.date] = day;
+        });
+        const existing = new Set(h.map((hb) => hb.id));
+        demo.habits.forEach((hb) => {
+          if (!existing.has(hb.id)) { storage.saveHabit(hb); h.push(hb); }
+        });
+        Object.keys(demo.habitLogs).forEach((k) => {
+          const [hid, date] = k.split(':');
+          storage.setHabitLog(hid, date, true);
+          hl[k] = true;
+        });
+        const fsEmpty =
+          !p.futureSelf ||
+          ((p.futureSelf.visionItems?.length ?? 0) === 0 &&
+           (p.futureSelf.identityStatements?.length ?? 0) === 0 &&
+           (p.futureSelf.milestones?.length ?? 0) === 0 &&
+           (p.futureSelf.proofs?.length ?? 0) === 0);
+        if (fsEmpty) {
+          p = { ...p, futureSelf: demo.futureSelf };
+          storage.savePrefs(p);
+        }
+        localStorage.setItem(DEMO_SEED_KEY, '1');
+      }
+
       setDays(d);
       setHabits(h.length ? h : DEFAULT_HABITS);
       setHabitLogs(hl);
@@ -333,6 +378,39 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     },
     [habitLogs],
   );
+
+  // ---------------------------------------------------------------------------
+  // Demo data — clear the April 2026 showcase entries (and stop re-seeding).
+  // ---------------------------------------------------------------------------
+  const clearAprilDemo = useCallback(() => {
+    Object.keys(days).forEach((d) => {
+      if (isAprilDemoDate(d)) storage.deleteDay(d);
+    });
+    setDays((prev) => {
+      const next: Record<DateKey, DayData> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (!isAprilDemoDate(k)) next[k] = v;
+      }
+      return next;
+    });
+    Object.keys(habitLogs).forEach((k) => {
+      const date = k.split(':')[1];
+      if (date && isAprilDemoDate(date)) {
+        const [hid, d] = k.split(':');
+        storage.setHabitLog(hid, d, false);
+      }
+    });
+    setHabitLogs((prev) => {
+      const next: HabitLogs = {};
+      for (const k of Object.keys(prev)) {
+        const date = k.split(':')[1];
+        if (!date || !isAprilDemoDate(date)) next[k] = true;
+      }
+      return next;
+    });
+    // Remember so we don't re-seed on next load.
+    localStorage.setItem(DEMO_SEED_KEY, '1');
+  }, [days, habitLogs]);
 
   // ---------------------------------------------------------------------------
   // Focus minutes
@@ -556,6 +634,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     visualizationOpen, setVisualizationOpen,
     lockInOpen, setLockInOpen,
     settingsOpen, setSettingsOpen,
+    clearAprilDemo,
     syncing,
   }), [
     days, selectedDate, getDay, updateDay, viewMode, workspaceOpen, openWorkspace, closeWorkspace,
@@ -568,6 +647,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     addVisionItem, updateVisionItem, removeVisionItem,
     addProof, removeProof,
     visualizationOpen, lockInOpen, settingsOpen,
+    clearAprilDemo,
     syncing,
   ]);
 

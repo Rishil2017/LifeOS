@@ -19,6 +19,7 @@ import { FocusPill } from './focus/FocusPill';
 import { FloatingAddButton } from './FloatingAddButton';
 import { Wallpaper } from './Wallpaper';
 import { SettingsModal } from './settings/SettingsModal';
+import { DemoBanner } from './DemoBanner';
 import { useDayStore } from '@/store/DayStore';
 import { Menu } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export function AppShell() {
 
         <main className="flex-1 flex flex-col min-w-0">
           <Topbar onMobileMenu={() => setMobileNav(true)} />
+          <DemoBanner />
 
           <div className="flex-1 overflow-y-auto px-3 md:px-6 lg:px-8 pb-10">
             <div className="mx-auto max-w-[1400px] w-full">
