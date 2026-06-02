@@ -18,6 +18,7 @@ import { FocusMode } from './focus/FocusMode';
 import { FocusPill } from './focus/FocusPill';
 import { FloatingAddButton } from './FloatingAddButton';
 import { Wallpaper } from './Wallpaper';
+import { SettingsModal } from './settings/SettingsModal';
 import { useDayStore } from '@/store/DayStore';
 import { Menu } from 'lucide-react';
 
@@ -113,6 +114,7 @@ export function AppShell() {
       <FocusPill />
       <VisualizationMode />
       <LockInMode />
+      <SettingsModal />
       <FloatingAddButton />
 
       <button

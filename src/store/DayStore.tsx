@@ -99,6 +99,8 @@ interface Ctx {
   setVisualizationOpen: (b: boolean) => void;
   lockInOpen: boolean;
   setLockInOpen: (b: boolean) => void;
+  settingsOpen: boolean;
+  setSettingsOpen: (b: boolean) => void;
 
   // Sync status
   syncing: boolean;
@@ -150,6 +152,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   const [focusOpen, setFocusOpen] = useState(false);
   const [visualizationOpen, setVisualizationOpen] = useState(false);
   const [lockInOpen, setLockInOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Apply accent theme to the root element whenever it changes.
   // - Preset themes: just flip [data-theme] so the CSS block wins, and clear
@@ -526,6 +529,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         setWeeklyReviewOpen(false);
         setVisualizationOpen(false);
         setLockInOpen(false);
+        setSettingsOpen(false);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -551,6 +555,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     addProof, removeProof,
     visualizationOpen, setVisualizationOpen,
     lockInOpen, setLockInOpen,
+    settingsOpen, setSettingsOpen,
     syncing,
   }), [
     days, selectedDate, getDay, updateDay, viewMode, workspaceOpen, openWorkspace, closeWorkspace,
@@ -562,7 +567,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     addMilestone, updateMilestone, removeMilestone,
     addVisionItem, updateVisionItem, removeVisionItem,
     addProof, removeProof,
-    visualizationOpen, lockInOpen,
+    visualizationOpen, lockInOpen, settingsOpen,
     syncing,
   ]);
 

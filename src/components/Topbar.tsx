@@ -1,14 +1,13 @@
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, Search, Plus, CalendarDays, LayoutGrid,
-  ListChecks, Sparkles, Home, Timer, Keyboard, Compass,
+  ListChecks, Sparkles, Home, Timer, Keyboard, Compass, Settings,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useDayStore } from '@/store/DayStore';
 import { dkey, fmtMonth, addMonths, addDays } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { ViewMode } from '@/types';
-import { ThemePicker } from './ThemePicker';
 
 const VIEWS: { id: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
   { id: 'dashboard', label: 'Today',  icon: Home },
@@ -21,7 +20,7 @@ const VIEWS: { id: ViewMode; label: string; icon: typeof LayoutGrid }[] = [
 export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
   const {
     viewMode, setViewMode, selectedDate, setSelectedDate,
-    setSearchOpen, setQuickOpen, setFocusOpen, setShortcutsOpen,
+    setSearchOpen, setQuickOpen, setFocusOpen, setShortcutsOpen, setSettingsOpen,
   } = useDayStore();
   const [anchor, setAnchor] = useState<Date>(new Date(selectedDate));
 
@@ -123,7 +122,14 @@ export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
             <Timer size={15} />
           </button>
 
-          <ThemePicker />
+          <button
+            onClick={() => setSettingsOpen(true)}
+            className="p-2 rounded-lg hover:bg-white/5 text-ink-300 hover:text-white transition"
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={15} />
+          </button>
 
           <button
             onClick={() => setShortcutsOpen(true)}
