@@ -6,6 +6,7 @@ import { MilestonesCard } from './MilestonesCard';
 import { ProofGalleryCard } from './ProofGalleryCard';
 import { RealityAlignmentCard } from './RealityAlignmentCard';
 import { VisionBoard } from './VisionBoard';
+import { ThreeSixNinePanel } from './ThreeSixNinePanel';
 
 const stagger = {
   hidden: {},
@@ -27,6 +28,10 @@ export function FutureSelfView() {
 
       <motion.div variants={fade}>
         <RealityAlignmentCard />
+      </motion.div>
+
+      <motion.div variants={fade}>
+        <ThreeSixNinePanel />
       </motion.div>
 
       <motion.div variants={fade}>

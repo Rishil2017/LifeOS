@@ -10,13 +10,14 @@ import {
 } from 'react';
 import type {
   AccentTheme, AppPrefs, CustomAccent, DateKey, DayData, FutureSelfData,
-  Habit, HabitLogs, Milestone, ProofMoment, VisionItem, ViewMode, WallpaperConfig,
+  Habit, HabitLogs, Milestone, ProofMoment, ThreeSixNineEntry, VisionItem, ViewMode, WallpaperConfig,
 } from '@/types';
 import { storage } from '@/lib/storage';
 import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
 import { generateAprilDemo, DEMO_SEED_KEY, isAprilDemoDate, APRIL_2026_PREFIX } from '@/lib/demoData';
+import { emptyThreeSixNine, normalizeEntry, isFullyComplete } from '@/lib/threeSixNine';
 import {
   applyAccentPalette, clearAccentOverrides,
   generateSolidPalette, generateGradientPalette, isValidHex,
@@ -102,6 +103,9 @@ interface Ctx {
   setLockInOpen: (b: boolean) => void;
   settingsOpen: boolean;
   setSettingsOpen: (b: boolean) => void;
+
+  // 369 Future Self Alignment ritual
+  update369: (date: DateKey, patch: Partial<ThreeSixNineEntry> | ((p: ThreeSixNineEntry) => ThreeSixNineEntry)) => void;
 
   // Demo data control
   clearAprilDemo: () => void;
@@ -434,6 +438,25 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   }, [days, habitLogs, prefs]);
 
   // ---------------------------------------------------------------------------
+  // 369 ritual — patch the per-day entry, auto-stamp completedAt when full.
+  // ---------------------------------------------------------------------------
+  const update369 = useCallback<Ctx['update369']>((date, patch) => {
+    updateDay(date, (day) => {
+      const current = normalizeEntry(day.threeSixNine);
+      const next =
+        typeof patch === 'function'
+          ? (patch as (p: ThreeSixNineEntry) => ThreeSixNineEntry)(current)
+          : { ...current, ...patch };
+      const completed = isFullyComplete(next);
+      const stamped: ThreeSixNineEntry = {
+        ...next,
+        completedAt: completed ? (next.completedAt ?? Date.now()) : undefined,
+      };
+      return { ...day, threeSixNine: stamped };
+    });
+  }, [updateDay]);
+
+  // ---------------------------------------------------------------------------
   // Focus minutes
   // ---------------------------------------------------------------------------
   const addFocusMinutes = useCallback<Ctx['addFocusMinutes']>((date, mins) => {
@@ -655,6 +678,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     visualizationOpen, setVisualizationOpen,
     lockInOpen, setLockInOpen,
     settingsOpen, setSettingsOpen,
+    update369,
     clearAprilDemo,
     syncing,
   }), [
@@ -668,6 +692,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     addVisionItem, updateVisionItem, removeVisionItem,
     addProof, removeProof,
     visualizationOpen, lockInOpen, settingsOpen,
+    update369,
     clearAprilDemo,
     syncing,
   ]);

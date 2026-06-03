@@ -75,6 +75,42 @@ export interface Reflection {
   improveTomorrow?: string;
 }
 
+// ---- 369 Future Self Alignment System --------------------------------------
+//
+// A re-imagined take on the classic 369 manifestation method:
+//   Morning (3)  — three concrete intentions for today
+//   Afternoon (6) — six alignment-check sliders (0-100)
+//   Night (9)    — nine guided reflection prompts
+//
+// Stored per day so streaks, consistency and alignment can be computed across
+// any range. Prompts for afternoon + night are fixed (curated, not user-
+// authored) so the experience stays focused and never sliding into cliché.
+
+export interface ThreeSixNineIntention {
+  id: string;       // matches the slot index ('m-0' / 'm-1' / 'm-2')
+  text: string;
+  done: boolean;
+}
+
+export interface ThreeSixNineCheck {
+  id: string;       // 'a-0' .. 'a-5'
+  value: number;    // 0-100 — slider position
+  answered: boolean;
+}
+
+export interface ThreeSixNineReflection {
+  id: string;       // 'n-0' .. 'n-8'
+  response: string;
+}
+
+export interface ThreeSixNineEntry {
+  intentions: ThreeSixNineIntention[];
+  alignment: ThreeSixNineCheck[];
+  reflections: ThreeSixNineReflection[];
+  /** Set when all 18 fields are completed. */
+  completedAt?: number;
+}
+
 export interface DayData {
   date: DateKey;
   notesHtml: string;
@@ -89,6 +125,8 @@ export interface DayData {
   favorite?: boolean;
   reflection?: Reflection;
   focusMinutes?: number;
+  /** Daily 369 alignment ritual entry. */
+  threeSixNine?: ThreeSixNineEntry;
   updatedAt: number;
 }
 

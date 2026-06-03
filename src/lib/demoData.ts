@@ -1,6 +1,8 @@
 import type {
-  DateKey, DayData, FutureSelfData, Habit, HabitLogs, Mood, Priority, VisionItem,
+  DateKey, DayData, FutureSelfData, Habit, HabitLogs, Mood, Priority,
+  ThreeSixNineEntry, VisionItem,
 } from '@/types';
+import { AFTERNOON_PROMPTS, NIGHT_PROMPTS } from './threeSixNine';
 
 // =============================================================================
 // April 2026 showcase data. Designed to look like a power user who has been
@@ -9,9 +11,9 @@ import type {
 
 export const APRIL_2026_PREFIX = '2026-04';
 // Bump this string whenever we want every device to re-run the seed (e.g.
-// after adding new fields to the demo). v2 also force-overwrites Future Self
-// content so the showcase always lands with the same Vision board.
-export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v2.seeded';
+// after adding new fields to the demo). v3 layers in 369 ritual entries for
+// every day of April so the new alignment system has data to render.
+export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v3.seeded';
 
 export function isAprilDemoDate(dateKey: string): boolean {
   return dateKey.startsWith(APRIL_2026_PREFIX);
@@ -281,6 +283,94 @@ function dateKey(day: number): DateKey {
   return `2026-04-${day.toString().padStart(2, '0')}`;
 }
 
+// ----- 369 demo content ------------------------------------------------------
+const DEMO_INTENTIONS: string[][] = [
+  ['Ship the dashboard redesign to staging', 'Walk for 30 minutes after lunch', 'Read for 30 minutes before bed'],
+  ['Close the auth flow PR', 'Workout · upper body', 'Reply to the 5 oldest emails'],
+  ['Write the launch email draft', 'Deep work block · 3 hours', 'Cold shower'],
+  ['Record course module 3', 'Run 5 km', 'Family call before 9'],
+  ['Two product demos', 'Inbox to zero', 'Sleep before 11'],
+  ['Spec the import feature', 'Stretch session', 'Plan tomorrow tonight'],
+  ['Customer interviews · 3 calls', 'Workout · legs', 'No phone after 9'],
+];
+
+const DEMO_NIGHT_RESPONSES: string[][] = [
+  [
+    'Wrote the chapter before opening Slack — that single rule changes everything.',
+    'Said no to the 5 PM "quick chat" that would have eaten the writing window.',
+    'I work better when the phone is in another room — confirmed today.',
+    'I am the kind of person who walks toward the hard conversation, not around it.',
+    'Booked the studio time for next month — future me will not have to scramble.',
+    'Acted: shipped the PR. Avoided: the perf benchmark I keep pushing.',
+    'Held the squat at the bottom when I wanted to bail — the rep that matters.',
+    'A team that gets the work, and a kitchen that smells like coffee.',
+    'Cold draft to the partner I admire. One paragraph. Send it.',
+  ],
+  [
+    'Two hours of pure work on the launch funnel — no tab-switching.',
+    'Skipped the second coffee because last night\'s sleep was solid.',
+    'Twitter ate 22 minutes I cannot get back. Tomorrow: phone in a drawer.',
+    'I underestimate how much energy a tidy desk gives me.',
+    'Recorded module 3 — future me will release this course on time.',
+    'Acted: customer interviews. Avoided: writing the SOP I keep deferring.',
+    'Held the conversation with Aman when it got uncomfortable.',
+    'A long walk by the lake, no phone, no destination.',
+    'Tomorrow demands the launch email — the rest is noise.',
+  ],
+  [
+    'Wrote 1,200 words before any meeting — the day stayed mine after that.',
+    'Walked instead of scrolled when I had 15 minutes to fill.',
+    'Slack DMs that should have been a Loom — three of them.',
+    'I underestimate compound effort. Three pages a day is a book a season.',
+    'Saved the spec to the wiki properly — future me will find it.',
+    'Acted: the deadlift PR. Avoided: the inbox review.',
+    'Asked the hard question on the customer call.',
+    'Mom\'s call at lunch. Unexpected, perfect.',
+    'Tomorrow: ship v1.4 before 4 PM, then close the laptop.',
+  ],
+];
+
+function generate369(day: number): ThreeSixNineEntry {
+  const seed = day * 17;
+  // Most days fully complete; a few intentionally not (more believable).
+  const skipMorning = day === 11 || day === 22;
+  const skipAfternoon = day === 5;
+  const skipNight = day === 13 || day === 28;
+
+  const intentionsBank = DEMO_INTENTIONS[day % DEMO_INTENTIONS.length];
+  const intentions = intentionsBank.map((text, i) => ({
+    id: `m-${i}`,
+    text: skipMorning && i === 2 ? '' : text,
+    done: rand(seed + i) > 0.2,
+  }));
+
+  const alignment = AFTERNOON_PROMPTS.map((p, i) => {
+    if (skipAfternoon) return { id: p.id, value: 50, answered: false };
+    const baseline = 70 + (rand(seed * 31 + i) * 28); // 70..98 mostly
+    const value = Math.min(98, Math.max(10, Math.round(baseline)));
+    return { id: p.id, value, answered: true };
+  });
+
+  const responses = DEMO_NIGHT_RESPONSES[day % DEMO_NIGHT_RESPONSES.length];
+  const reflections = NIGHT_PROMPTS.map((p, i) => ({
+    id: p.id,
+    response: skipNight ? '' : responses[i],
+  }));
+
+  const totalFilled =
+    intentions.filter((x) => x.text.trim()).length +
+    alignment.filter((x) => x.answered).length +
+    reflections.filter((x) => x.response.trim()).length;
+  const completed = totalFilled === 18;
+
+  return {
+    intentions,
+    alignment,
+    reflections,
+    completedAt: completed ? 1743379200000 + day * 86400000 + 80000000 : undefined,
+  };
+}
+
 function generateDay(day: number): DayData {
   const seed = day;
   const notesHtml = NOTE_TEMPLATES[(day - 1) % NOTE_TEMPLATES.length];
@@ -378,6 +468,7 @@ function generateDay(day: number): DayData {
     favorite,
     reflection,
     focusMinutes,
+    threeSixNine: generate369(day),
     updatedAt: 1743379200000 + day * 86400000,
   };
 }
