@@ -127,6 +127,9 @@ export interface DayData {
   focusMinutes?: number;
   /** Daily 369 alignment ritual entry. */
   threeSixNine?: ThreeSixNineEntry;
+  /** tldraw store snapshot (serialized JSON). `any` because tldraw's snapshot
+   *  type changes between versions and we want forward compatibility. */
+  drawing?: any;
   updatedAt: number;
 }
 

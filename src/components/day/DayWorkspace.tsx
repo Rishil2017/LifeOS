@@ -15,9 +15,10 @@ import { TimelinePanel } from './TimelinePanel';
 import { SnapshotPanel } from './SnapshotPanel';
 import { HabitsRow } from './HabitsRow';
 import { ReflectionPanel } from './ReflectionPanel';
+import { DrawingPanel } from './DrawingPanel';
 import { storage } from '@/lib/storage';
 
-type Section = 'notes' | 'tasks' | 'targets' | 'media' | 'links' | 'timeline' | 'reflect';
+type Section = 'notes' | 'tasks' | 'targets' | 'media' | 'links' | 'timeline' | 'reflect' | 'draw';
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'notes',    label: 'Notes' },
@@ -27,6 +28,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'links',    label: 'Links' },
   { id: 'timeline', label: 'Timeline' },
   { id: 'reflect',  label: 'Reflection' },
+  { id: 'draw',     label: 'Draw' },
 ];
 
 export function DayWorkspace() {
@@ -136,6 +138,7 @@ export function DayWorkspace() {
           <Section id="links" title="Links"><LinksPanel /></Section>
           <Section id="timeline" title="Timeline"><TimelinePanel /></Section>
           <Section id="reflect" title="Daily reflection"><ReflectionPanel /></Section>
+          <Section id="draw" title="Sketchbook · handwritten notes"><DrawingPanel /></Section>
 
           <SnapshotPanel />
         </div>

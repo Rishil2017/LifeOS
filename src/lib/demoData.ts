@@ -11,9 +11,13 @@ import { AFTERNOON_PROMPTS, NIGHT_PROMPTS } from './threeSixNine';
 
 export const APRIL_2026_PREFIX = '2026-04';
 // Bump this string whenever we want every device to re-run the seed (e.g.
-// after adding new fields to the demo). v3 layers in 369 ritual entries for
-// every day of April so the new alignment system has data to render.
-export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v3.seeded';
+// after adding new fields to the demo). v4 adds Sketchbook indicator markers
+// on a handful of days so the new Drawing system shows in calendar cells.
+export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v4.seeded';
+
+// Days that should display the drawing indicator (no real snapshot — opens a
+// fresh canvas when clicked).
+const DEMO_DRAWING_DAYS = new Set([3, 7, 10, 14, 18, 22, 25, 28]);
 
 export function isAprilDemoDate(dateKey: string): boolean {
   return dateKey.startsWith(APRIL_2026_PREFIX);
@@ -469,6 +473,10 @@ function generateDay(day: number): DayData {
     reflection,
     focusMinutes,
     threeSixNine: generate369(day),
+    // Demo-only marker so a few days show the ✏️ indicator on the calendar.
+    // Real tldraw snapshots are far too heavy to mock; the canvas opens
+    // fresh when clicked.
+    drawing: DEMO_DRAWING_DAYS.has(day) ? { _demo: true } : undefined,
     updatedAt: 1743379200000 + day * 86400000,
   };
 }

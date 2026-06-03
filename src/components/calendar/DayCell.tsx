@@ -5,7 +5,7 @@ import { cn, stripHtml } from '@/lib/utils';
 import { stickerById } from '@/lib/stickers';
 import { moodById } from '@/lib/mood';
 import { format } from 'date-fns';
-import { CheckCircle2, FileText, Image as ImageIcon, Link2 } from 'lucide-react';
+import { CheckCircle2, FileText, Image as ImageIcon, Link2, Pencil } from 'lucide-react';
 
 interface Props {
   date: Date;
@@ -108,6 +108,9 @@ export function DayCell({ date, muted, today }: Props) {
             <span className="flex items-center gap-0.5 opacity-80">
               <Link2 size={11} /> {day.links.length}
             </span>
+          )}
+          {day && day.drawing && (
+            <Pencil size={11} className="text-accent-400 opacity-90" />
           )}
         </div>
         {taskCount > 0 && (
