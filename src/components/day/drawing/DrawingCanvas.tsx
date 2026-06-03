@@ -19,6 +19,10 @@ interface Props {
   onChange: (snapshot: any) => void;
   /** Triggered when user requests PNG export. */
   onExportPNG?: () => Promise<void> | void;
+  /** Render as a transparent overlay (calendar visible behind). */
+  transparent?: boolean;
+  /** Optional close button shown on the toolbar header. */
+  onClose?: () => void;
 }
 
 // Tools mapped to tldraw's internal tool ids.
@@ -66,7 +70,7 @@ const HIDDEN_COMPONENTS = {
   SharePanel: null,
 };
 
-export default function DrawingCanvas({ snapshot, onChange, onExportPNG }: Props) {
+export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transparent, onClose }: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [activeTool, setActiveTool] = useState<string>('draw');
   const [activeColor, setActiveColor] = useState<string>('violet');
@@ -174,14 +178,25 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG }: Props
   };
 
   // ----- Render ---------------------------------------------------------------
+  // When transparent, also kill tldraw's Background component so the host
+  // surface (the calendar) shows straight through.
+  const components = transparent
+    ? { ...HIDDEN_COMPONENTS, Background: null }
+    : HIDDEN_COMPONENTS;
+
   return (
     <div
       ref={canvasFrameRef}
-      className="relative w-full h-full rounded-2xl overflow-hidden border border-white/10 bg-ink-900/50"
+      className={cn(
+        'relative w-full h-full overflow-hidden',
+        transparent
+          ? 'tldraw-transparent'
+          : 'rounded-2xl border border-white/10 bg-ink-900/50',
+      )}
     >
       <Tldraw
         onMount={handleMount}
-        components={HIDDEN_COMPONENTS as any}
+        components={components as any}
         overrides={UI_OVERRIDES}
         autoFocus={false}
       />
@@ -213,7 +228,7 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG }: Props
               className="pointer-events-auto flex flex-col items-stretch gap-2 max-w-[calc(100%-1rem)]"
               style={{ touchAction: 'none' }}
             >
-              {/* Drag handle + hide button strip */}
+              {/* Drag handle + hide / close button strip */}
               <div className="self-center flex items-center gap-0 p-0.5 rounded-full bg-ink-900/85 backdrop-blur-2xl border border-white/10 shadow-soft">
                 <div
                   className="px-4 py-1 cursor-grab active:cursor-grabbing select-none"
@@ -230,6 +245,18 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG }: Props
                 >
                   <ChevronDown size={12} />
                 </button>
+                {onClose && (
+                  <>
+                    <span className="w-px h-3.5 bg-white/10" />
+                    <button
+                      onClick={onClose}
+                      className="px-2.5 py-1 text-ink-300 hover:text-white transition text-[11px] font-medium"
+                      title="Exit sketch mode"
+                    >
+                      Done
+                    </button>
+                  </>
+                )}
               </div>
 
               {/* Color row */}

@@ -271,3 +271,13 @@ input[type='range'] { accent-color: rgb(var(--accent-500)); }
 
 /* ----- Calendar cell dot indicator ----- */
 .dot { @apply inline-block w-1.5 h-1.5 rounded-full; }
+
+/* ----- tldraw transparent overlay (for Month sketch mode) ----- */
+.tldraw-transparent,
+.tldraw-transparent .tl-container,
+.tldraw-transparent .tl-background,
+.tldraw-transparent .tlui {
+  background-color: transparent !important;
+  background: transparent !important;
+}
+.tldraw-transparent .tl-background { display: none !important; }

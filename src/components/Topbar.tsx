@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import {
   ChevronLeft, ChevronRight, Search, Plus, CalendarDays, LayoutGrid,
-  ListChecks, Sparkles, Home, Timer, Keyboard, Compass, Settings,
+  ListChecks, Sparkles, Home, Timer, Keyboard, Compass, Settings, Pencil,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useDayStore } from '@/store/DayStore';
@@ -21,6 +21,7 @@ export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
   const {
     viewMode, setViewMode, selectedDate, setSelectedDate,
     setSearchOpen, setQuickOpen, setFocusOpen, setShortcutsOpen, setSettingsOpen,
+    monthSketchActive, setMonthSketchActive,
   } = useDayStore();
   const [anchor, setAnchor] = useState<Date>(new Date(selectedDate));
 
@@ -112,6 +113,23 @@ export function Topbar({ onMobileMenu }: { onMobileMenu: () => void }) {
               );
             })}
           </div>
+
+          {viewMode === 'month' && (
+            <button
+              onClick={() => setMonthSketchActive(!monthSketchActive)}
+              className={cn(
+                'p-2 rounded-lg transition flex items-center gap-1.5 text-xs',
+                monthSketchActive
+                  ? 'bg-accent-500/25 text-accent-100 ring-1 ring-accent-500/40'
+                  : 'hover:bg-white/5 text-ink-300 hover:text-white',
+              )}
+              title={monthSketchActive ? 'Stop sketching on calendar' : 'Sketch directly on the calendar'}
+              aria-label="Toggle month sketch"
+            >
+              <Pencil size={14} />
+              <span className="hidden md:inline">{monthSketchActive ? 'Sketching' : 'Sketch'}</span>
+            </button>
+          )}
 
           <button
             onClick={() => setFocusOpen(true)}

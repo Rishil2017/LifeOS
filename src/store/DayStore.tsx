@@ -107,6 +107,11 @@ interface Ctx {
   // 369 Future Self Alignment ritual
   update369: (date: DateKey, patch: Partial<ThreeSixNineEntry> | ((p: ThreeSixNineEntry) => ThreeSixNineEntry)) => void;
 
+  // Month-level sketch overlay (write directly on the Month view)
+  monthSketchActive: boolean;
+  setMonthSketchActive: (b: boolean) => void;
+  updateMonthDrawing: (monthKey: string, snapshot: any) => void;
+
   // Demo data control
   clearAprilDemo: () => void;
 
@@ -161,6 +166,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   const [visualizationOpen, setVisualizationOpen] = useState(false);
   const [lockInOpen, setLockInOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [monthSketchActive, setMonthSketchActive] = useState(false);
 
   // Apply accent theme to the root element whenever it changes.
   // - Preset themes: just flip [data-theme] so the CSS block wins, and clear
@@ -438,6 +444,20 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   }, [days, habitLogs, prefs]);
 
   // ---------------------------------------------------------------------------
+  // Month sketch — per-month tldraw snapshot stored under prefs.monthDrawings
+  // ---------------------------------------------------------------------------
+  const updateMonthDrawing = useCallback<Ctx['updateMonthDrawing']>((monthKey, snapshot) => {
+    setPrefs((prev) => {
+      const next: AppPrefs = {
+        ...prev,
+        monthDrawings: { ...(prev.monthDrawings ?? {}), [monthKey]: snapshot },
+      };
+      storage.savePrefs(next);
+      return next;
+    });
+  }, []);
+
+  // ---------------------------------------------------------------------------
   // 369 ritual — patch the per-day entry, auto-stamp completedAt when full.
   // ---------------------------------------------------------------------------
   const update369 = useCallback<Ctx['update369']>((date, patch) => {
@@ -679,6 +699,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     lockInOpen, setLockInOpen,
     settingsOpen, setSettingsOpen,
     update369,
+    monthSketchActive, setMonthSketchActive, updateMonthDrawing,
     clearAprilDemo,
     syncing,
   }), [
@@ -693,6 +714,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
     addProof, removeProof,
     visualizationOpen, lockInOpen, settingsOpen,
     update369,
+    monthSketchActive, setMonthSketchActive, updateMonthDrawing,
     clearAprilDemo,
     syncing,
   ]);

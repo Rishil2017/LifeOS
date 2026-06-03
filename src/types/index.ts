@@ -290,4 +290,6 @@ export interface AppPrefs {
   futureSelf?: FutureSelfData;
   customAccent?: CustomAccent;
   wallpaper?: WallpaperConfig;
+  /** Per-month tldraw sketches overlayed on the Month view. Key = "YYYY-MM". */
+  monthDrawings?: Record<string, any>;
 }

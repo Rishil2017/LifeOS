@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useDayStore } from '@/store/DayStore';
 import { dkey, fromKey, isSameMonth, isToday, monthMatrix } from '@/lib/date';
 import { DayCell } from './DayCell';
+import { MonthSketchOverlay } from './MonthSketchOverlay';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -12,7 +13,7 @@ export function MonthView() {
   const grid = useMemo(() => monthMatrix(anchor), [anchor]);
 
   return (
-    <div className="pt-4">
+    <div className="pt-4 relative">
       <div className="grid grid-cols-7 gap-1.5 mb-2 px-1">
         {weekdays.map((w) => (
           <div key={w} className="text-[10px] uppercase tracking-[0.16em] text-ink-400 px-1">
@@ -49,6 +50,9 @@ export function MonthView() {
           );
         })}
       </motion.div>
+
+      {/* Sketch overlay sits right on top of the calendar grid. */}
+      <MonthSketchOverlay />
     </div>
   );
 }
