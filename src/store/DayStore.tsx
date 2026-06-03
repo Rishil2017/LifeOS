@@ -203,32 +203,40 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         p  = storage.loadPrefs();
       }
 
-      // ----- One-time April 2026 showcase seed -----
-      if (!localStorage.getItem(DEMO_SEED_KEY) && !Object.keys(d).some(isAprilDemoDate)) {
+      // ----- One-time April 2026 showcase seed (v2) -----
+      // Runs once per device. Re-runs automatically when DEMO_SEED_KEY is
+      // bumped. Days are only seeded if April is empty (so we never clobber
+      // real entries), but Future Self IS overwritten — the showcase makes
+      // no sense without its vision board, identity, milestones and proofs.
+      if (!localStorage.getItem(DEMO_SEED_KEY)) {
         const demo = generateAprilDemo();
-        Object.values(demo.days).forEach((day) => {
-          storage.saveDay(day);
-          d[day.date] = day;
-        });
+
+        // Days — only fill if April 2026 has no entries yet.
+        const hasAprilDays = Object.keys(d).some(isAprilDemoDate);
+        if (!hasAprilDays) {
+          Object.values(demo.days).forEach((day) => {
+            storage.saveDay(day);
+            d[day.date] = day;
+          });
+        }
+
+        // Habits — additive (never remove the user's).
         const existing = new Set(h.map((hb) => hb.id));
         demo.habits.forEach((hb) => {
           if (!existing.has(hb.id)) { storage.saveHabit(hb); h.push(hb); }
         });
+
+        // Habit logs for April — additive too.
         Object.keys(demo.habitLogs).forEach((k) => {
           const [hid, date] = k.split(':');
           storage.setHabitLog(hid, date, true);
           hl[k] = true;
         });
-        const fsEmpty =
-          !p.futureSelf ||
-          ((p.futureSelf.visionItems?.length ?? 0) === 0 &&
-           (p.futureSelf.identityStatements?.length ?? 0) === 0 &&
-           (p.futureSelf.milestones?.length ?? 0) === 0 &&
-           (p.futureSelf.proofs?.length ?? 0) === 0);
-        if (fsEmpty) {
-          p = { ...p, futureSelf: demo.futureSelf };
-          storage.savePrefs(p);
-        }
+
+        // Future Self — always replace with the showcase bundle.
+        p = { ...p, futureSelf: demo.futureSelf };
+        storage.savePrefs(p);
+
         localStorage.setItem(DEMO_SEED_KEY, '1');
       }
 
@@ -408,9 +416,22 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+    // Reset Future Self to a blank slate — the showcase bundle is part of
+    // the same demo and would otherwise linger after Clear.
+    const cleared: AppPrefs = {
+      ...prefs,
+      futureSelf: {
+        visionItems: [],
+        identityStatements: [],
+        milestones: [],
+        proofs: [],
+      },
+    };
+    setPrefs(cleared);
+    storage.savePrefs(cleared);
     // Remember so we don't re-seed on next load.
     localStorage.setItem(DEMO_SEED_KEY, '1');
-  }, [days, habitLogs]);
+  }, [days, habitLogs, prefs]);
 
   // ---------------------------------------------------------------------------
   // Focus minutes

@@ -8,7 +8,10 @@ import type {
 // =============================================================================
 
 export const APRIL_2026_PREFIX = '2026-04';
-export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v1.seeded';
+// Bump this string whenever we want every device to re-run the seed (e.g.
+// after adding new fields to the demo). v2 also force-overwrites Future Self
+// content so the showcase always lands with the same Vision board.
+export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v2.seeded';
 
 export function isAprilDemoDate(dateKey: string): boolean {
   return dateKey.startsWith(APRIL_2026_PREFIX);
