@@ -10,17 +10,25 @@ import { AFTERNOON_PROMPTS, NIGHT_PROMPTS } from './threeSixNine';
 // =============================================================================
 
 export const APRIL_2026_PREFIX = '2026-04';
-// Bump this string whenever we want every device to re-run the seed (e.g.
-// after adding new fields to the demo). v4 adds Sketchbook indicator markers
-// on a handful of days so the new Drawing system shows in calendar cells.
-export const DEMO_SEED_KEY = 'lifeos.demo.april2026.v4.seeded';
+export const MAY_2026_PREFIX   = '2026-05';
+// Bump this string whenever we want every device to re-run the seed. v5
+// layers in 31 trading-themed days for May 2026 + replaces the Future Self
+// with a trading-focused identity / vision board / milestones / proofs.
+export const DEMO_SEED_KEY = 'lifeos.demo.v5.seeded';
 
 // Days that should display the drawing indicator (no real snapshot — opens a
 // fresh canvas when clicked).
-const DEMO_DRAWING_DAYS = new Set([3, 7, 10, 14, 18, 22, 25, 28]);
+const DEMO_DRAWING_DAYS_APRIL = new Set([3, 7, 10, 14, 18, 22, 25, 28]);
+const DEMO_DRAWING_DAYS_MAY   = new Set([4, 9, 15, 19, 24, 29]);
 
 export function isAprilDemoDate(dateKey: string): boolean {
   return dateKey.startsWith(APRIL_2026_PREFIX);
+}
+export function isMayDemoDate(dateKey: string): boolean {
+  return dateKey.startsWith(MAY_2026_PREFIX);
+}
+export function isAnyDemoDate(dateKey: string): boolean {
+  return isAprilDemoDate(dateKey) || isMayDemoDate(dateKey);
 }
 
 // ----- Deterministic pseudo-random (same output every time) ------------------
@@ -476,7 +484,7 @@ function generateDay(day: number): DayData {
     // Demo-only marker so a few days show the ✏️ indicator on the calendar.
     // Real tldraw snapshots are far too heavy to mock; the canvas opens
     // fresh when clicked.
-    drawing: DEMO_DRAWING_DAYS.has(day) ? { _demo: true } : undefined,
+    drawing: DEMO_DRAWING_DAYS_APRIL.has(day) ? { _demo: true } : undefined,
     updatedAt: 1743379200000 + day * 86400000,
   };
 }
@@ -623,5 +631,515 @@ export function generateAprilDemo(): DemoBundle {
     habits: DEMO_HABITS,
     habitLogs: generateHabitLogs(),
     futureSelf: generateFutureSelf(),
+  };
+}
+
+// =============================================================================
+// MAY 2026 — Trading-only demo (forex / crypto / equities focus).
+// =============================================================================
+
+// ----- Curated trading photo pool (Unsplash hotlinks) ----------------------
+const TRADING_PHOTOS = {
+  charts: [
+    'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1640340434855-6084b1f4901c?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1518186285589-2f7649de83e0?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=800&q=80&auto=format',
+  ],
+  crypto: [
+    'https://images.unsplash.com/photo-1518546305927-5a555bb7020d?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1621761191319-c6fb62004040?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1614851099175-e5b30eb872bd?w=800&q=80&auto=format',
+  ],
+  desk: [
+    'https://images.unsplash.com/photo-1547036967-23d11aacaee0?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1554260570-9140fd3b7614?w=800&q=80&auto=format',
+  ],
+  market: [
+    'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1611324597123-65a4f636af26?w=800&q=80&auto=format',
+  ],
+  success: [
+    'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=800&q=80&auto=format',
+    'https://images.unsplash.com/photo-1633158829585-23ba8f7c8caf?w=800&q=80&auto=format',
+  ],
+};
+
+// ----- Trading journal entries (HTML rich text) -----------------------------
+const TRADING_NOTES: string[] = [
+  '<h2>May 1 · Clean open.</h2><p>Two A+ setups on EURUSD this morning. Both followed the plan: 1:2 R, both winners. Sat on hands after that — the third setup was forced and I knew it. Discipline over FOMO.</p><blockquote>The traders who survive are the ones who can do nothing.</blockquote>',
+  '<h2>BTC long played out.</h2><p>4H demand zone held at $63,820. Entered long with stop below the wick, target the prior structure high. +2.1R in under three hours. Took partial at 1R, runner for the rest.</p><p>Risk this trade: 0.8% of account. Reward: 1.6%. The math compounds.</p>',
+  '<h2>Lost on GBPJPY.</h2><p>False breakout, took out my stop, then reversed clean. -1R. Walked away from the desk for an hour. <strong>No revenge trade.</strong> Came back, no setup, closed the screen.</p><p>The market does not owe me anything. The journal owes me honesty.</p>',
+  '<h2>Strategy review.</h2><p>Pulled the last 50 trades into the spreadsheet. Win rate: 58 %. Avg R:R: 1:1.8. Expectancy: 0.45. The NY-open momentum on majors is doing all the heavy lifting — 71 % win rate.</p><p>Cutting the asia chop trades — they are 23 % WR and dragging the curve.</p>',
+  '<h2>NO TRADE day.</h2><p>Markets chopped. No clean structure, no follow-through, no real volume. Closed MT5 by 11 AM. Spent the afternoon backtesting the new reversal setup on H4 — 220 trades, expectancy 0.51. Adding to the playbook.</p>',
+  '<h2>ETH break + retest.</h2><p>$3,420 broke clean, retested as support, took the long with tight stop. +2.3R. Position sizing exactly per the rules. This is the system working when I let it work.</p><p>Note: closed too early at 1.5R. The runner would have hit 3R. Patience is still my weakest muscle.</p>',
+  '<h2>Backtest complete.</h2><p>Asia-session reversal across 120 trades over 2 years. WR 64 %, R:R 1:1.6, expectancy 1.42. Promoted to live with half size starting next week. The data leads the decision, not the gut.</p>',
+  '<h2>Re-read Trading in the Zone.</h2><p>Chapter 3 again. The probability mindset is the entire game. I am the casino, not the gambler. Each trade is one outcome of a thousand — its individual result tells me nothing.</p>',
+  '<h2>USDJPY clean short.</h2><p>4H supply + daily trendline + NY-session momentum. All three lined up. +2R hit before lunch. Best entry of the week.</p><p>Filed the chart under "high-conviction setups" — will use as a template for the next one.</p>',
+  '<h2>Hit weekly target.</h2><p>+6.4R for the week. Cutting trading early on Friday. The win-stop is as important as the loss-stop — compounding beats heroics every single time.</p>',
+  '<h2>Cohort session.</h2><p>Three of us flagged the same EURJPY level pre-London. Confluence matters. Took the entry with the group, +1.8R clean. Discord call after for the post-mortem.</p>',
+  '<h2>Altseason whispers.</h2><p>Alts breaking out against BTC. Adjusted position sizing down 25 % to account for higher vol. Won small on SOL, broke even on AVAX. Survival mode in choppy water.</p>',
+  '<h2>FOMC day.</h2><p>Stayed flat through the announcement. Took the post-news momentum break on DXY for a quick scalp — +0.8R. Patience around news = capital preservation. Avoidance is an edge.</p>',
+  '<h2>Coaching call.</h2><p>Walked through all five trades this week with the coach. Two unforced errors: held a loser past my SL twice. Setting hard stops in MT5 from now on. No exceptions, no overrides.</p>',
+  '<h2>BTC weekly close strong.</h2><p>Bull flag on the weekly. Plan: scale in on the next 4H pullback to the 21 EMA. Bigger position if it lines up with the daily demand zone at $62,400.</p>',
+  '<h2>London tight spreads.</h2><p>Three setups, took two: GBPUSD long +1.2R, EURGBP short +0.9R. Skipped USDCHF — no edge, no entry. The skipped trades pay too.</p>',
+  '<h2>Rewrote the rules.</h2><p>Stripped my trading rules back to five. (1) 1 % risk max. (2) 1:2 minimum R:R. (3) Only A+ setups. (4) Journal every trade. (5) Walk away after two losses. Pinned to the monitor.</p>',
+  '<h2>AUDUSD daily breakout.</h2><p>Backtested across 200 trades. WR 51 %, R:R 1:2.1, expectancy 0.55. Solid edge if I size right and execute consistently. Going live with quarter size for ten trades to validate.</p>',
+  '<h2>Bad stop placement.</h2><p>-2R on NZDUSD. Setup was clean but I tightened the stop trying to "improve R:R". Wicked out, then went straight to TP. Painful lesson on respecting volatility.</p>',
+  '<h2>SOL clean play.</h2><p>4H demand held with a strong rejection wick. Loaded long $148, target $156, stop $145. +2R landed by NY close. Position sizing 1 %.</p>',
+  '<h2>Over-trading audit.</h2><p>Counted 8 unnecessary entries this month. The leak is in slow markets — I get bored and find setups that are not really there. Solution: three setups max per session rule starts tomorrow.</p>',
+  '<h2>Mid-month review.</h2><p>+12.8R for May so far. On track for the monthly target. Last week of the month is when I usually slip — need to stay sharp. Discipline > target.</p>',
+  '<h2>Entry checklist v2.</h2><p>Eight points: (1) market structure, (2) HTF bias, (3) confluence zone, (4) trigger candle, (5) R:R 1:2 min, (6) risk &lt; 1 %, (7) session active, (8) no news in 30 min. 7/8 to enter. Printed and signed.</p>',
+  '<h2>Did not interfere.</h2><p>Hand was on the close button at -0.5R twice today. Held both. Both hit TP. The plan works when I do not interfere with the plan. This is the lesson I keep relearning.</p>',
+  '<h2>BTC -4 % flash dump.</h2><p>15 minutes of carnage during NY. I was NOT in a trade. Watched and learned. Volatility is opportunity for the prepared, disaster for the guessing. Sat it out.</p>',
+  '<h2>Solid Tuesday.</h2><p>EURUSD long +1.3R, USDCAD short +1.5R, AUDJPY -1R. Net +1.8R. Three trades, plan followed, journal complete. Execution day.</p>',
+  '<h2>Mark Douglas again.</h2><p>"The market is neutral. My emotions are not. The job is to remove the gap between the two." Pinned that one to the wall.</p>',
+  '<h2>Two months of consistency.</h2><p>Running the same system since April. Results are consistent. Time to lock in the rules and stop second-guessing. Strategy iteration is for the weekend review, not mid-trade.</p>',
+  '<h2>Watched the chaos.</h2><p>Big news, big moves, I was not in. Watched the chaos, journaled the levels, planned tomorrow. Capital preservation is the oxygen of this craft.</p>',
+  '<h2>End-of-month review.</h2><p>+18.4R closed for May. Best month of the year. Adherence to the plan: 87 %. Three rules broken on bad days — all on revenge entries after losses. Fixing the post-loss cool-down ritual.</p>',
+  '<h2>May closed.</h2><p>The system works. The system needs me to follow the system. Compounding works. Discipline compounds faster than skill. Onward to June.</p>',
+];
+
+// ----- Trading task pools (rotated per day) ---------------------------------
+const TRADING_TASK_POOLS: string[][] = [
+  ['Pre-market analysis · 7 AM', 'Mark daily/weekly levels', 'Check economic calendar', 'Two A+ setups max', 'Journal every trade', 'Review yesterday\'s trades', 'Bed by 11'],
+  ['Backtest H4 reversal · 50 trades', 'Trade only NY open', 'Risk 0.5 % per trade', 'Log entry checklist 7/8+', 'Walk after 2 losses', 'Read 15 min · Trading Zone', 'Sleep 8h'],
+  ['Coaching call · 10 AM', 'Review week P&L', 'Update playbook', 'No trade in chop', 'Mark Asia + London opens', 'Cohort discord post', 'Plan tomorrow'],
+  ['London-session focus', 'Two pairs only · EURUSD + GBPUSD', 'Hard stop in MT5', 'No moving stops', 'Take partials at 1R', 'Walk after FOMC', 'Cold shower'],
+  ['BTC + ETH only today', 'Wait for 4H confirmation', 'Position size 0.75 %', 'TP at structure', 'Screenshot setup pre-entry', 'Log emotions on entry/exit', 'Sleep before midnight'],
+  ['NO TRADE day · only review', 'Re-read trading rules', 'Update equity curve', 'Plan next week\'s bias', 'Stretch + walk', 'Family dinner', 'Read'],
+  ['Three pairs · majors only', 'Skip Tokyo session', 'Risk 1 % max', 'Log adherence score', 'Coffee with the cohort', 'Walk + journal', 'Bed early'],
+];
+
+// ----- Trading target pools -------------------------------------------------
+const TRADING_TARGET_POOLS: { label: string; progress: number; done: boolean }[][] = [
+  [
+    { label: 'Pre-market plan',     progress: 100, done: true },
+    { label: 'Risk &lt; 1 % / trade',  progress: 100, done: true },
+    { label: '2 A+ setups',         progress: 100, done: true },
+    { label: 'Journal complete',    progress: 100, done: true },
+  ],
+  [
+    { label: 'Adherence ≥ 90 %',    progress: 100, done: true },
+    { label: 'No revenge trade',    progress: 100, done: true },
+    { label: 'Hit +2R target',      progress: 50,  done: false },
+    { label: 'Backtest 50 trades',  progress: 70,  done: false },
+  ],
+  [
+    { label: 'Stick to checklist',  progress: 100, done: true },
+    { label: 'Risk 0.5 % per trade',progress: 100, done: true },
+    { label: 'No trade after -2R',  progress: 100, done: true },
+  ],
+  [
+    { label: 'Read 30m · Mark Douglas', progress: 100, done: true },
+    { label: 'Weekly review done',  progress: 100, done: true },
+    { label: 'P&L target +5R',      progress: 80,  done: false },
+  ],
+];
+
+// ----- Trading timeline pools ----------------------------------------------
+const TRADING_TIMELINE_POOLS: { time: string; title: string }[][] = [
+  [
+    { time: '06:30', title: 'Pre-market analysis' },
+    { time: '08:00', title: 'London open · setups' },
+    { time: '13:30', title: 'NY open · momentum block' },
+    { time: '16:00', title: 'Post-session journal' },
+    { time: '19:00', title: 'Backtest session' },
+    { time: '22:00', title: 'Read · trading psychology' },
+  ],
+  [
+    { time: '07:00', title: 'Mark daily/weekly levels' },
+    { time: '09:00', title: 'Cohort call · setup share' },
+    { time: '12:00', title: 'EURUSD long executed' },
+    { time: '15:00', title: 'BTC 4H retest entry' },
+    { time: '17:30', title: 'Equity curve update' },
+    { time: '21:00', title: 'Plan tomorrow\'s pairs' },
+  ],
+  [
+    { time: '06:00', title: 'Workout' },
+    { time: '08:30', title: 'Pre-market checklist' },
+    { time: '11:00', title: 'GBPUSD short · +1.5R' },
+    { time: '14:30', title: 'FOMC release · sit out' },
+    { time: '18:00', title: 'Trade journal entry' },
+    { time: '22:00', title: 'Coach review call' },
+  ],
+];
+
+// ----- Trading reflections --------------------------------------------------
+const TRADING_WINS = [
+  'Two A+ setups, both winners. Plan followed end-to-end.',
+  'Held both trades through -0.5R drawdown. Both hit TP.',
+  'Hit weekly target +6.4R and shut the laptop.',
+  'Skipped the forced 3rd setup. Discipline pays in capital preserved.',
+  'Coached the cohort through the GBPJPY level — three of us caught the move.',
+  'Backtest of 200 trades complete. New edge identified.',
+  'Stuck to 0.75 % risk on a high-conviction setup. Result-agnostic execution.',
+];
+const TRADING_LEARNED = [
+  'My biggest leak is over-trading slow markets. Setting a max-3 rule.',
+  'Tight stops cost me 2R today. Volatility deserves respect.',
+  'The NY open is my edge. The Asia chop is my drag. Trade what works.',
+  'I close runners too early. The journal proves it 14 of the last 20 trades.',
+  'When I journal pre-entry, my adherence jumps from 78 % to 94 %.',
+  'Confluence beats intuition. Three signals on one level = high conviction.',
+];
+const TRADING_GRATEFUL = [
+  'A cohort that calls out my excuses before I do.',
+  'A market that lets me practice patience for a living.',
+  'A spreadsheet that does not lie.',
+  'Five minutes of silence before the bell.',
+  'A profitable week that came from following the plan, not from getting lucky.',
+];
+const TRADING_MOVED_CLOSER = [
+  'Skipped two non-A setups. That is two saved bullets.',
+  'Wrote and signed the new entry checklist.',
+  'Reviewed the last 50 trades honestly, even the embarrassing ones.',
+  'Sized down on a volatile alt rather than skipping. Right call.',
+  'Logged emotional state on every entry for the first time.',
+];
+const TRADING_DISTRACTED = [
+  'Twitter at lunch — 25 min of nothing useful.',
+  'Watched a YouTube guru for an hour. He had no edge. Should have backtested instead.',
+  'Refreshed the P&L tab too many times during a live trade.',
+  'Considered moving a stop. Did not. But the consideration alone was a leak.',
+];
+const TRADING_PROUD = [
+  'Held the runner past my 1R itch all the way to 2.4R.',
+  'Took the loss at full SL without flinching.',
+  'Walked away after 2 losses — exactly as the rules say.',
+  'Did not enter the FOMO setup the discord was hyping.',
+];
+const TRADING_IMPROVE = [
+  'Tomorrow: no trades before the NY open. Asia and London chop are not for me.',
+  'Pre-mark daily/weekly levels by 7 AM, no exceptions.',
+  'Cool-down ritual after any loss: 10-min walk before next chart.',
+  'Print and sign the new checklist before market open.',
+];
+
+// ----- Trading 369 content ---------------------------------------------------
+const TRADING_INTENTIONS: string[][] = [
+  ['Pre-mark daily/weekly levels by 7 AM', 'Take only 2 A+ setups', 'Journal every trade within 5 min of close'],
+  ['Risk 0.5 % per trade today', 'No trade in Asia chop', 'Walk away after 2 consecutive losses'],
+  ['Backtest 25 trades of the new reversal', 'Stick to majors only', 'Read 15 min · Mark Douglas before sleep'],
+  ['Hard stop in MT5 on every entry', 'No moving stops', 'Take partial at 1R · runner to structure'],
+  ['Sit out FOMC · post-news momentum only', 'Update equity curve by EOD', 'Plan tomorrow\'s pairs tonight'],
+];
+
+const TRADING_NIGHT_RESPONSES: string[][] = [
+  [
+    'Took two A+ EURUSD setups exactly per the plan. Both winners.',
+    'Skipped the third setup that did not pass the checklist. Saved capital.',
+    'Held the runner past my 1R itch — kept the discipline.',
+    'I am calmer the longer I stay in the seat. Patience is a muscle, and it is growing.',
+    'Logged my pre-entry emotional state for the first time. Will keep doing this.',
+    'Acted: pre-market plan + two clean executions. Avoided: the FOMO 3rd setup.',
+    'The 4H demand entry on BTC — clean, on-plan, full conviction.',
+    'A market that rewards patience and a process that has my back.',
+    'Tomorrow: pre-mark levels before 7 AM and trade only the NY open.',
+  ],
+  [
+    'Stuck to majors only — exactly as the plan called for.',
+    'Sized down on the volatile alt rather than skipping it entirely.',
+    'Twitter at lunch ate 25 minutes of focus. Phone in the drawer tomorrow.',
+    'I close runners too early because of the P&L feel-good. Need to anchor to structure, not feelings.',
+    'Wrote out the new entry checklist and signed it. Future me will execute it.',
+    'Acted: two clean entries on majors. Avoided: the alt that did not meet the rules.',
+    'Took the full-SL loss without flinching. That is the muscle.',
+    'A coach who calls out my excuses faster than I can finish them.',
+    'Tomorrow: cool-down ritual after any loss. 10-min walk before next chart.',
+  ],
+  [
+    'Hit weekly target +6.4R and shut the laptop. The win-stop matters.',
+    'Walked away after two losses — exactly per the rules. Did not search for a third.',
+    'Refreshed the P&L tab during a live trade. Small leak but real.',
+    'My edge is the NY open. The Asia session drags my expectancy. The data is clear.',
+    'Promoted the H4 reversal to live with half size based on 220-trade backtest.',
+    'Acted: walked away after the second loss. Avoided: the post-loss revenge entry.',
+    'Did not enter the cohort-hyped FOMO setup. That was the trade of the day.',
+    'A spreadsheet that does not lie, and the courage to read it honestly.',
+    'Tomorrow: only A+ setups on majors. Pre-market plan by 7 AM.',
+  ],
+];
+
+// ----- Mood + stickers ------------------------------------------------------
+const TRADING_MOODS: Mood[] = ['great', 'good', 'amazing', 'okay', 'great', 'good', 'great', 'good'];
+const TRADING_STICKERS = ['locked-in', 'focused', 'discipline', 'win', 'loss', 'no-trade', 'success', 'study'];
+
+// ----- Trading link pool ----------------------------------------------------
+const TRADING_LINK_POOL = [
+  { url: 'https://www.babypips.com',           title: 'BabyPips · School of Pipsology' },
+  { url: 'https://www.tradingview.com',        title: 'TradingView' },
+  { url: 'https://www.forexfactory.com/calendar', title: 'Forex Factory · Calendar' },
+  { url: 'https://www.investing.com/economic-calendar', title: 'Investing.com · Economic Calendar' },
+  { url: 'https://www.coingecko.com',          title: 'CoinGecko' },
+  { url: 'https://twitter.com/IGSquawk',       title: 'IG Squawk · live FX' },
+];
+
+// ----- Helpers --------------------------------------------------------------
+function mayDateKey(day: number): DateKey {
+  return `2026-05-${day.toString().padStart(2, '0')}`;
+}
+
+function tradingPhotosForDay(day: number): string[] {
+  const cats = Object.values(TRADING_PHOTOS);
+  const a = cats[day % cats.length];
+  const b = cats[(day + 2) % cats.length];
+  const count = day % 5 === 0 ? 3 : (day % 2 === 0 ? 2 : 1);
+  return pickN([...a, ...b], count, day * 13);
+}
+
+function generateMay369(day: number): ThreeSixNineEntry {
+  const seed = day * 23;
+  const skipMorning   = day === 12 || day === 25;
+  const skipAfternoon = day === 8;
+  const skipNight     = day === 17 || day === 30;
+
+  const intentions = TRADING_INTENTIONS[day % TRADING_INTENTIONS.length].map((text, i) => ({
+    id: `m-${i}`,
+    text: skipMorning && i === 2 ? '' : text,
+    done: rand(seed + i) > 0.15,
+  }));
+
+  const alignment = AFTERNOON_PROMPTS.map((p, i) => {
+    if (skipAfternoon) return { id: p.id, value: 50, answered: false };
+    const baseline = 72 + (rand(seed * 19 + i) * 26); // 72..98
+    return { id: p.id, value: Math.min(98, Math.max(20, Math.round(baseline))), answered: true };
+  });
+
+  const responses = TRADING_NIGHT_RESPONSES[day % TRADING_NIGHT_RESPONSES.length];
+  const reflections = NIGHT_PROMPTS.map((p, i) => ({
+    id: p.id,
+    response: skipNight ? '' : responses[i],
+  }));
+
+  const total =
+    intentions.filter((x) => x.text.trim()).length +
+    alignment.filter((x) => x.answered).length +
+    reflections.filter((x) => x.response.trim()).length;
+
+  return {
+    intentions,
+    alignment,
+    reflections,
+    completedAt: total === 18 ? 1746057600000 + day * 86400000 + 80000000 : undefined,
+  };
+}
+
+function generateMayDay(day: number): DayData {
+  const seed = day * 11;
+  const notesHtml = TRADING_NOTES[(day - 1) % TRADING_NOTES.length];
+
+  // Tasks
+  const taskTexts = TRADING_TASK_POOLS[day % TRADING_TASK_POOLS.length];
+  const tasks = taskTexts.map((text, idx) => {
+    const done = rand(seed * 7 + idx) > 0.2;
+    const priorityRoll = rand(seed * 17 + idx);
+    const priority: Priority = priorityRoll < 0.25 ? 'high' : priorityRoll < 0.7 ? 'med' : 'low';
+    return {
+      id: `mt-${day}-${idx}`,
+      text,
+      done,
+      priority,
+      createdAt: 1746057600000 + day * 86400000 + idx * 60000,
+    };
+  });
+
+  // Targets
+  const targets = TRADING_TARGET_POOLS[day % TRADING_TARGET_POOLS.length].map((t, idx) => ({
+    id: `mtg-${day}-${idx}`,
+    label: t.label,
+    progress: t.progress,
+    done: t.done,
+  }));
+
+  // Stickers, mood, timeline
+  const stickerIds = pickN(TRADING_STICKERS, 2 + (day % 3), seed * 5);
+  const mood = TRADING_MOODS[day % TRADING_MOODS.length];
+  const timeline = TRADING_TIMELINE_POOLS[day % TRADING_TIMELINE_POOLS.length].map((e, idx) => ({
+    id: `mtl-${day}-${idx}`,
+    time: e.time,
+    title: e.title,
+  }));
+
+  // Media
+  const photoUrls = tradingPhotosForDay(day);
+  const media = photoUrls.map((url, idx) => ({
+    id: `mm-${day}-${idx}`,
+    kind: 'image' as const,
+    name: `trade-${day}-${idx + 1}.jpg`,
+    url,
+    size: 240000,
+    mime: 'image/jpeg',
+    addedAt: 1746057600000 + day * 86400000 + idx * 3600000,
+  }));
+
+  // Links
+  const linkCount = day % 3 === 0 ? 2 : day % 2 === 0 ? 1 : 0;
+  const links = pickN(TRADING_LINK_POOL, linkCount, seed * 13).map((l, idx) => ({
+    id: `ml-${day}-${idx}`,
+    url: l.url,
+    title: l.title,
+    addedAt: 1746057600000 + day * 86400000 + idx * 7200000,
+  }));
+
+  // Reflection (day + night, all trading-focused)
+  const reflection: DayData['reflection'] = {
+    wins: pick(TRADING_WINS, seed),
+    learned: pick(TRADING_LEARNED, seed * 2),
+    grateful: pick(TRADING_GRATEFUL, seed * 3),
+  };
+  if (rand(seed * 4) > 0.25) {
+    reflection.movedCloser = pick(TRADING_MOVED_CLOSER, seed * 5);
+    reflection.distracted = pick(TRADING_DISTRACTED, seed * 6);
+    reflection.proud = pick(TRADING_PROUD, seed * 7);
+    reflection.improveTomorrow = pick(TRADING_IMPROVE, seed * 8);
+  }
+
+  // Focus minutes (traders typically less than founders, focused execution)
+  const focusMinutes = 60 + Math.floor(rand(seed * 19) * 110);
+
+  // Pinned / favorited landmark trading days
+  const pinned = [1, 10, 20, 31].includes(day);
+  const favorite = [6, 14, 22, 25, 30].includes(day);
+
+  return {
+    date: mayDateKey(day),
+    notesHtml,
+    tasks,
+    targets,
+    media,
+    links,
+    stickerIds,
+    mood,
+    timeline,
+    pinned,
+    favorite,
+    reflection,
+    focusMinutes,
+    threeSixNine: generateMay369(day),
+    drawing: DEMO_DRAWING_DAYS_MAY.has(day) ? { _demo: true } : undefined,
+    updatedAt: 1746057600000 + day * 86400000,
+  };
+}
+
+// ----- Trading-themed Future Self (overwrite for v5) -----------------------
+function generateTradingFutureSelf(): FutureSelfData {
+  const visionItems: VisionItem[] = [
+    // Trading visual references
+    { id: 'tv-1', type: 'image', url: TRADING_PHOTOS.charts[0],  x: 4,  y: 6,  w: 32, h: 36, addedAt: 1745000000000 },
+    { id: 'tv-2', type: 'image', url: TRADING_PHOTOS.desk[0],    x: 38, y: 10, w: 30, h: 34, addedAt: 1745000000001 },
+    { id: 'tv-3', type: 'image', url: TRADING_PHOTOS.market[0],  x: 70, y: 6,  w: 26, h: 32, addedAt: 1745000000002 },
+    { id: 'tv-4', type: 'image', url: TRADING_PHOTOS.crypto[0],  x: 4,  y: 56, w: 28, h: 34, addedAt: 1745000000003 },
+    { id: 'tv-5', type: 'image', url: TRADING_PHOTOS.success[0], x: 64, y: 58, w: 32, h: 32, addedAt: 1745000000004 },
+    // Trading-themed text cards
+    {
+      id: 'tv-6', type: 'text', text: '$1M ACCOUNT', x: 36, y: 50, w: 28, h: 12,
+      textStyle: { fontFamily: 'bebas', bold: true, align: 'center', color: '#ffffff', bg: 'solid', bgColor: '#10b981', uppercase: true, fontScale: 1.5, letterSpacing: 0.1 },
+      addedAt: 1745000000005,
+    },
+    {
+      id: 'tv-7', type: 'text', text: 'Sub-2% drawdown · always', x: 36, y: 66, w: 28, h: 11,
+      textStyle: { fontFamily: 'playfair', italic: true, align: 'center', color: '#facc15', bg: 'glass', fontScale: 1.05 },
+      addedAt: 1745000000006,
+    },
+    {
+      id: 'tv-8', type: 'text', text: 'Calm. Patient. Compounding.', x: 34, y: 82, w: 32, h: 10,
+      textStyle: { fontFamily: 'dmSerif', align: 'center', color: '#ffffff', bg: 'none', italic: true, fontScale: 1.15 },
+      addedAt: 1745000000007,
+    },
+  ];
+
+  return {
+    targetYear: 2028,
+    identityName: 'Trader Rishil',
+    vision: 'Trading is my craft and my edge. I compound capital, skill and discipline. The market pays the patient operator — and that is who I am.',
+    visionItems,
+    identityStatements: [
+      { id: 't-id-1', text: 'I follow my trading plan, not my feelings.',           pinned: true,  createdAt: 1745000000000 },
+      { id: 't-id-2', text: 'I cut losses fast and let winners run.',               pinned: true,  createdAt: 1745000001000 },
+      { id: 't-id-3', text: 'I am a probability operator, not a fortune teller.',                  createdAt: 1745000002000 },
+      { id: 't-id-4', text: 'I respect the market. I respect the process.',                        createdAt: 1745000003000 },
+      { id: 't-id-5', text: 'I journal every trade — win, loss or breakeven.',                     createdAt: 1745000004000 },
+      { id: 't-id-6', text: 'I do not trade to entertain. I trade to compound.',                   createdAt: 1745000005000 },
+    ],
+    milestones: [
+      { id: 't-ms-1', title: 'Hit $100k account',                category: 'financial', targetDate: '2026-12-31', status: 'active',  progress: 64, createdAt: 1745000000000 },
+      { id: 't-ms-2', title: '6 consecutive green months',       category: 'personal',  targetDate: '2026-12-31', status: 'active',  progress: 50, createdAt: 1745000001000 },
+      { id: 't-ms-3', title: 'Win-rate 60 % over 200 trades',    category: 'skill',     targetDate: '2026-12-31', status: 'active',  progress: 82, createdAt: 1745000002000 },
+      { id: 't-ms-4', title: 'Publish my trading playbook',      category: 'skill',     targetDate: '2026-09-30', status: 'active',  progress: 70, createdAt: 1745000003000 },
+      { id: 't-ms-5', title: 'Backtest the algo · 5,000 trades', category: 'skill',     targetDate: '2026-06-30', status: 'done',    progress: 100, completedAt: 1748736000000, createdAt: 1745000004000 },
+      { id: 't-ms-6', title: 'Sub-2 % monthly drawdown · 12 mo', category: 'personal',  targetDate: '2027-04-30', status: 'active',  progress: 38, createdAt: 1745000005000 },
+      { id: 't-ms-7', title: 'Move to NYC · trading floor',      category: 'lifestyle', targetDate: '2027-06-30', status: 'pending', progress: 18, createdAt: 1745000006000 },
+    ],
+    proofs: [
+      {
+        id: 't-pr-1',
+        title: '+18.4R · best month of the year',
+        description: 'May 2026 closed at +18.4R with 87 % plan adherence. The system rewarded patience.',
+        url: TRADING_PHOTOS.charts[1],
+        category: 'financial',
+        achievedOn: '2026-05-31',
+        createdAt: 1748736000000,
+      },
+      {
+        id: 't-pr-2',
+        title: 'Prop firm payout #3',
+        description: 'Third consecutive payout cleared. Withdrawal hit the bank in 48 hrs.',
+        url: TRADING_PHOTOS.success[0],
+        category: 'financial',
+        achievedOn: '2026-05-22',
+        createdAt: 1747900000000,
+      },
+      {
+        id: 't-pr-3',
+        title: '100-day journaling streak',
+        description: 'Logged every trade — win, loss, breakeven — for 100 days straight.',
+        url: TRADING_PHOTOS.desk[1],
+        category: 'personal',
+        achievedOn: '2026-05-14',
+        createdAt: 1747200000000,
+      },
+      {
+        id: 't-pr-4',
+        title: 'Algo backtest · 5,000 trades cleared',
+        description: 'Strategy validated across multiple regimes. Going live with quarter size.',
+        url: TRADING_PHOTOS.charts[2],
+        category: 'skill',
+        achievedOn: '2026-05-08',
+        createdAt: 1746700000000,
+      },
+    ],
+  };
+}
+
+/** Generates the full v5 demo bundle: April productivity + May trading. */
+export function generateFullDemo(): DemoBundle {
+  const days: Record<DateKey, DayData> = {};
+  // April (productivity)
+  for (let d = 1; d <= 30; d++) {
+    const entry = generateDay(d);
+    days[entry.date] = entry;
+  }
+  // May (trading)
+  for (let d = 1; d <= 31; d++) {
+    const entry = generateMayDay(d);
+    days[entry.date] = entry;
+  }
+  // Add a few trading habit logs for May too, so the streak chart looks alive.
+  const habitLogs = generateHabitLogs();
+  for (let d = 1; d <= 31; d++) {
+    const key = mayDateKey(d);
+    DEMO_HABITS.forEach((h, idx) => {
+      const seed = d * 91 + idx;
+      if (rand(seed) > 0.14) habitLogs[`${h.id}:${key}`] = true;
+    });
+  }
+  return {
+    days,
+    habits: DEMO_HABITS,
+    habitLogs,
+    futureSelf: generateTradingFutureSelf(),
   };
 }

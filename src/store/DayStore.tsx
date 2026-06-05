@@ -16,7 +16,9 @@ import { storage } from '@/lib/storage';
 import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
-import { generateAprilDemo, DEMO_SEED_KEY, isAprilDemoDate, APRIL_2026_PREFIX } from '@/lib/demoData';
+import {
+  generateFullDemo, DEMO_SEED_KEY, isAnyDemoDate,
+} from '@/lib/demoData';
 import { emptyThreeSixNine, normalizeEntry, isFullyComplete } from '@/lib/threeSixNine';
 import {
   applyAccentPalette, clearAccentOverrides,
@@ -213,22 +215,22 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         p  = storage.loadPrefs();
       }
 
-      // ----- One-time April 2026 showcase seed (v2) -----
+      // ----- One-time showcase seed: April productivity + May trading -----
       // Runs once per device. Re-runs automatically when DEMO_SEED_KEY is
-      // bumped. Days are only seeded if April is empty (so we never clobber
-      // real entries), but Future Self IS overwritten — the showcase makes
-      // no sense without its vision board, identity, milestones and proofs.
+      // bumped (currently v5). Days are added only if the slot is empty so
+      // we never clobber real user entries. The Future Self bundle is
+      // replaced with the trading-themed version — the user explicitly
+      // asked for trading-only vision board, identity and milestones.
       if (!localStorage.getItem(DEMO_SEED_KEY)) {
-        const demo = generateAprilDemo();
+        const demo = generateFullDemo();
 
-        // Days — only fill if April 2026 has no entries yet.
-        const hasAprilDays = Object.keys(d).some(isAprilDemoDate);
-        if (!hasAprilDays) {
-          Object.values(demo.days).forEach((day) => {
+        // Days — fill any April / May slot that's currently empty.
+        Object.values(demo.days).forEach((day) => {
+          if (!d[day.date]) {
             storage.saveDay(day);
             d[day.date] = day;
-          });
-        }
+          }
+        });
 
         // Habits — additive (never remove the user's).
         const existing = new Set(h.map((hb) => hb.id));
@@ -236,14 +238,16 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
           if (!existing.has(hb.id)) { storage.saveHabit(hb); h.push(hb); }
         });
 
-        // Habit logs for April — additive too.
+        // Habit logs (both April + May) — additive.
         Object.keys(demo.habitLogs).forEach((k) => {
-          const [hid, date] = k.split(':');
-          storage.setHabitLog(hid, date, true);
-          hl[k] = true;
+          if (!hl[k]) {
+            const [hid, date] = k.split(':');
+            storage.setHabitLog(hid, date, true);
+            hl[k] = true;
+          }
         });
 
-        // Future Self — always replace with the showcase bundle.
+        // Future Self — replace with the trading showcase bundle.
         p = { ...p, futureSelf: demo.futureSelf };
         storage.savePrefs(p);
 
@@ -402,18 +406,18 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------------------------------
   const clearAprilDemo = useCallback(() => {
     Object.keys(days).forEach((d) => {
-      if (isAprilDemoDate(d)) storage.deleteDay(d);
+      if (isAnyDemoDate(d)) storage.deleteDay(d);
     });
     setDays((prev) => {
       const next: Record<DateKey, DayData> = {};
       for (const [k, v] of Object.entries(prev)) {
-        if (!isAprilDemoDate(k)) next[k] = v;
+        if (!isAnyDemoDate(k)) next[k] = v;
       }
       return next;
     });
     Object.keys(habitLogs).forEach((k) => {
       const date = k.split(':')[1];
-      if (date && isAprilDemoDate(date)) {
+      if (date && isAnyDemoDate(date)) {
         const [hid, d] = k.split(':');
         storage.setHabitLog(hid, d, false);
       }
@@ -422,7 +426,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
       const next: HabitLogs = {};
       for (const k of Object.keys(prev)) {
         const date = k.split(':')[1];
-        if (!date || !isAprilDemoDate(date)) next[k] = true;
+        if (!date || !isAnyDemoDate(date)) next[k] = true;
       }
       return next;
     });

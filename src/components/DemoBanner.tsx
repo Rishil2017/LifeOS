@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles, X } from 'lucide-react';
 import { useDayStore } from '@/store/DayStore';
-import { APRIL_2026_PREFIX } from '@/lib/demoData';
+import { APRIL_2026_PREFIX, MAY_2026_PREFIX } from '@/lib/demoData';
 
 /**
  * Sticky banner that surfaces only while the user is browsing any April 2026
@@ -16,18 +16,18 @@ export function DemoBanner() {
   const [dismissed, setDismissed] = useState(false);
 
   // Banner shows when:
-  //  - the selected date is in April 2026 (covers month / week / agenda / day workspace), AND
-  //  - we're on a date-aware view (skip Today / Future which aren't anchored to a date)
+  //  - the selected date is in April or May 2026, AND
+  //  - we're on a date-aware view (skip Today / Future which aren't anchored)
+  const inApril = selectedDate.startsWith(APRIL_2026_PREFIX);
+  const inMay   = selectedDate.startsWith(MAY_2026_PREFIX);
   const visible = useMemo(() => {
     if (dismissed) return false;
-    if (!selectedDate.startsWith(APRIL_2026_PREFIX)) return false;
+    if (!inApril && !inMay) return false;
     if (viewMode === 'dashboard' || viewMode === 'future') {
-      // Still show when the day workspace is open on an April day, regardless
-      // of which view is behind it.
       return workspaceOpen;
     }
     return true;
-  }, [dismissed, selectedDate, viewMode, workspaceOpen]);
+  }, [dismissed, inApril, inMay, viewMode, workspaceOpen]);
 
   return (
     <AnimatePresence>
@@ -54,8 +54,9 @@ export function DemoBanner() {
                   Showcase mode
                 </div>
                 <div className="text-[12px] sm:text-sm text-ink-100 mt-0.5 leading-snug">
-                  April 2026 is pre-filled with demo data so you can explore a "lived-in" workspace.
-                  <span className="hidden sm:inline text-ink-300"> Notes, tasks, habits, media, milestones — every field is populated.</span>
+                  {inMay
+                    ? <>May 2026 is pre-filled with a <b className="text-accent-200">trading-only</b> showcase — forex, crypto and a trader's Future Self.<span className="hidden sm:inline text-ink-300"> Notes, journal, tasks, vision board — every field is populated.</span></>
+                    : <>April 2026 is pre-filled with demo data so you can explore a "lived-in" workspace.<span className="hidden sm:inline text-ink-300"> Notes, tasks, habits, media, milestones — every field is populated.</span></>}
                 </div>
               </div>
               <button
