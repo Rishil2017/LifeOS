@@ -71,13 +71,14 @@ const PEN_STYLE_BY_ID: Record<PenStyle['id'], PenStyle> = PEN_STYLES.reduce(
 
 // The preview dot for each size is calibrated so the on-screen preview
 // matches the on-canvas stroke width almost exactly — the user picks what
-// they SEE. `solidDot` is for `dash: solid` (Pencil / Ink Pen), `drawDot` is
-// for the chunkier default `dash: draw` (Pen / Marker / Highlighter).
+// they SEE. These numbers assume isPenMode (the editor opens in pen mode
+// for thinner strokes); the `solid` column is for Pencil / Ink Pen (clean
+// uniform-width), `draw` column is for Pen / Marker / Highlighter.
 const STROKE_SIZES = [
-  { id: 's',  label: 'S',  solidDot: 2,  drawDot: 4  },
-  { id: 'm',  label: 'M',  solidDot: 4,  drawDot: 7  },
-  { id: 'l',  label: 'L',  solidDot: 7,  drawDot: 12 },
-  { id: 'xl', label: 'XL', solidDot: 12, drawDot: 20 },
+  { id: 's',  label: 'S',  solidDot: 1.5, drawDot: 2.5 },
+  { id: 'm',  label: 'M',  solidDot: 3,   drawDot: 5   },
+  { id: 'l',  label: 'L',  solidDot: 6,   drawDot: 10  },
+  { id: 'xl', label: 'XL', solidDot: 10,  drawDot: 16  },
 ] as const;
 
 const STROKE_TOOLS = new Set(['draw', 'highlight', 'eraser']);
@@ -140,8 +141,18 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
     ed.setStyleForNextShapes(DefaultColorStyle, 'violet');
     ed.setStyleForNextShapes(DefaultSizeStyle, 's');
     ed.setStyleForNextShapes(DefaultDashStyle, 'draw');
-    // Pen-aware: stylus draws, fingers pan/zoom (great for iPad).
     ed.user.updateUserPreferences({ isSnapMode: false });
+
+    // CRITICAL for iPad + thin strokes:
+    //   `isPenMode: true` (an instance-state flag in tldraw v3) tells the
+    //   editor to treat ALL drawing input as a pen, which has two effects:
+    //     1. Touch (finger) gestures are reserved for pan + pinch-zoom —
+    //        only the Apple Pencil (or mouse) draws. This unblocks the
+    //        two-finger zoom users expect on iPad while sketching is on.
+    //     2. Every new stroke is tagged with `isPen: true`, which tldraw
+    //        renders with a noticeably thinner, smoother line — matches the
+    //        Pencil / Ink Pen instrument's intent.
+    ed.updateInstanceState({ isPenMode: true });
     setEditor(ed);
 
     // Subscribe to changes.
