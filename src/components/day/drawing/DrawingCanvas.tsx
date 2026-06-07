@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Tldraw, Editor, getSnapshot, loadSnapshot, DefaultColorStyle, DefaultSizeStyle,
+  Tldraw, Editor, getSnapshot, loadSnapshot,
+  DefaultColorStyle, DefaultSizeStyle, DefaultDashStyle,
   type TLUiOverrides,
 } from 'tldraw';
 import 'tldraw/tldraw.css';
@@ -8,7 +9,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Pencil, Highlighter, Eraser, Type, Square, ArrowRight, ImageIcon,
   Undo2, Redo2, ZoomIn, ZoomOut, Maximize, Hand, MousePointer2, Trash2, Download,
-  GripHorizontal, ChevronDown, ChevronUp, Minus, Plus,
+  GripHorizontal, ChevronDown, ChevronUp, Minus, Plus, Feather, PenTool, Edit3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -25,27 +26,59 @@ interface Props {
   onClose?: () => void;
 }
 
-// Tools mapped to tldraw's internal tool ids.
-const TOOLS = [
-  { id: 'select',    label: 'Select',      Icon: MousePointer2 },
-  { id: 'hand',      label: 'Pan',         Icon: Hand },
-  { id: 'draw',      label: 'Pen',         Icon: Pencil },
-  { id: 'highlight', label: 'Highlighter', Icon: Highlighter },
-  { id: 'eraser',    label: 'Eraser',      Icon: Eraser },
-  { id: 'text',      label: 'Text',        Icon: Type },
-  { id: 'geo',       label: 'Shapes',      Icon: Square },
-  { id: 'arrow',     label: 'Arrow',       Icon: ArrowRight },
+// Non-drawing tldraw tools (select / pan / eraser / text / geo / arrow).
+// The drawing instruments live in PEN_STYLES below.
+const META_TOOLS = [
+  { id: 'select', label: 'Select', Icon: MousePointer2 },
+  { id: 'hand',   label: 'Pan',    Icon: Hand },
 ] as const;
 
-// tldraw uses 4 named sizes for shape stroke width — we expose them as a
-// progressive S→XL ramp with visual dots, plus −/+ buttons to cycle.
-const STROKE_SIZES = [
-  { id: 's',  label: 'S',  dot: 5  },
-  { id: 'm',  label: 'M',  dot: 9  },
-  { id: 'l',  label: 'L',  dot: 14 },
-  { id: 'xl', label: 'XL', dot: 20 },
+const SHAPE_TOOLS = [
+  { id: 'eraser', label: 'Eraser', Icon: Eraser },
+  { id: 'text',   label: 'Text',   Icon: Type },
+  { id: 'geo',    label: 'Shapes', Icon: Square },
+  { id: 'arrow',  label: 'Arrow',  Icon: ArrowRight },
 ] as const;
-type StrokeSizeId = typeof STROKE_SIZES[number]['id'];
+
+// Pen "instruments" are bundles of (tldraw tool, default stroke size, dash
+// style). `dash: solid` gives the Ink Pen its clean, uniform stroke without
+// the variable-width pencil feel of the default draw style.
+type StrokeSizeId = 's' | 'm' | 'l' | 'xl';
+type DashId       = 'draw' | 'solid';
+
+interface PenStyle {
+  id: 'pencil' | 'pen' | 'inkpen' | 'marker' | 'highlight';
+  label: string;
+  Icon: typeof Pencil;
+  tool: 'draw' | 'highlight';
+  size: StrokeSizeId;
+  dash: DashId;
+  hint: string;
+}
+
+const PEN_STYLES: PenStyle[] = [
+  { id: 'pencil',    label: 'Pencil',    Icon: Feather,     tool: 'draw',      size: 's', dash: 'solid', hint: 'Crisp fine line' },
+  { id: 'pen',       label: 'Pen',       Icon: Edit3,       tool: 'draw',      size: 's', dash: 'draw',  hint: 'Natural ballpoint' },
+  { id: 'inkpen',    label: 'Ink Pen',   Icon: PenTool,     tool: 'draw',      size: 'm', dash: 'solid', hint: 'Clean ink, even width' },
+  { id: 'marker',    label: 'Marker',    Icon: Pencil,      tool: 'draw',      size: 'l', dash: 'draw',  hint: 'Bold expressive line' },
+  { id: 'highlight', label: 'Highlight', Icon: Highlighter, tool: 'highlight', size: 'm', dash: 'draw',  hint: 'Semi-transparent overlay' },
+];
+
+const PEN_STYLE_BY_ID: Record<PenStyle['id'], PenStyle> = PEN_STYLES.reduce(
+  (acc, p) => { acc[p.id] = p; return acc; },
+  {} as Record<PenStyle['id'], PenStyle>,
+);
+
+// The preview dot for each size is calibrated so the on-screen preview
+// matches the on-canvas stroke width almost exactly — the user picks what
+// they SEE. `solidDot` is for `dash: solid` (Pencil / Ink Pen), `drawDot` is
+// for the chunkier default `dash: draw` (Pen / Marker / Highlighter).
+const STROKE_SIZES = [
+  { id: 's',  label: 'S',  solidDot: 2,  drawDot: 4  },
+  { id: 'm',  label: 'M',  solidDot: 4,  drawDot: 7  },
+  { id: 'l',  label: 'L',  solidDot: 7,  drawDot: 12 },
+  { id: 'xl', label: 'XL', solidDot: 12, drawDot: 20 },
+] as const;
 
 const STROKE_TOOLS = new Set(['draw', 'highlight', 'eraser']);
 
@@ -85,8 +118,10 @@ const HIDDEN_COMPONENTS = {
 export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transparent, onClose }: Props) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [activeTool, setActiveTool] = useState<string>('draw');
+  const [activePenStyle, setActivePenStyle] = useState<PenStyle['id']>('pen');
   const [activeColor, setActiveColor] = useState<string>('violet');
-  const [activeSize, setActiveSize] = useState<StrokeSizeId>('m');
+  const [activeSize, setActiveSize] = useState<StrokeSizeId>('s');
+  const [activeDash, setActiveDash] = useState<DashId>('draw');
   const [toolbarHidden, setToolbarHidden] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   // Constrains the draggable toolbar to stay inside the canvas frame.
@@ -99,9 +134,12 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
     if (snapshot) {
       try { loadSnapshot(ed.store, snapshot); } catch (e) { console.warn('[drawing] failed to load snapshot', e); }
     }
-    // Default tool + color
+    // Default tool + color + size + dash — opens on the natural "Pen"
+    // instrument (thin draw stroke, freehand feel).
     ed.setCurrentTool('draw');
     ed.setStyleForNextShapes(DefaultColorStyle, 'violet');
+    ed.setStyleForNextShapes(DefaultSizeStyle, 's');
+    ed.setStyleForNextShapes(DefaultDashStyle, 'draw');
     // Pen-aware: stylus draws, fingers pan/zoom (great for iPad).
     ed.user.updateUserPreferences({ isSnapMode: false });
     setEditor(ed);
@@ -131,6 +169,26 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
     if (!editor) return;
     editor.setCurrentTool(id as any);
     setActiveTool(id);
+  };
+
+  /** Select a writing instrument (Pencil / Pen / Ink Pen / Marker / Highlighter).
+   *  Sets the underlying tldraw tool + the right default size + dash style. */
+  const pickPenStyle = (id: PenStyle['id']) => {
+    if (!editor) return;
+    const style = PEN_STYLE_BY_ID[id];
+    editor.setCurrentTool(style.tool as any);
+    editor.setStyleForNextShapes(DefaultSizeStyle, style.size as any);
+    editor.setStyleForNextShapes(DefaultDashStyle, style.dash as any);
+    // Also rewrite the styles of anything currently selected for instant feedback.
+    const selected = editor.getSelectedShapeIds();
+    if (selected.length > 0) {
+      editor.setStyleForSelectedShapes(DefaultSizeStyle, style.size as any);
+      editor.setStyleForSelectedShapes(DefaultDashStyle, style.dash as any);
+    }
+    setActiveTool(style.tool);
+    setActivePenStyle(id);
+    setActiveSize(style.size);
+    setActiveDash(style.dash);
   };
 
   const pickColor = (id: string) => {
@@ -314,7 +372,10 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
                 ))}
               </div>
 
-              {/* Stroke-size row — only when a stroke tool is active */}
+              {/* Stroke-size row — only when a stroke tool is active. The
+                  dot in each button is rendered at the *actual* stroke width
+                  for the current dash style, so the preview matches what
+                  ends up on the canvas. */}
               <AnimatePresence initial={false}>
                 {showSizeRow && (
                   <motion.div
@@ -331,27 +392,30 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
                         title="Smaller"
                         className="size-7 grid place-items-center rounded-full text-ink-300 hover:text-white hover:bg-white/10 transition"
                       ><Minus size={12} /></button>
-                      {STROKE_SIZES.map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => pickSize(s.id)}
-                          title={`${s.label} stroke`}
-                          className={cn(
-                            'h-7 min-w-[34px] px-2 rounded-full grid place-items-center transition relative',
-                            activeSize === s.id
-                              ? 'bg-accent-500/25 ring-1 ring-accent-500/40'
-                              : 'hover:bg-white/10',
-                          )}
-                        >
-                          <span
+                      {STROKE_SIZES.map((s) => {
+                        const dotSize = activeDash === 'solid' ? s.solidDot : s.drawDot;
+                        return (
+                          <button
+                            key={s.id}
+                            onClick={() => pickSize(s.id)}
+                            title={`${s.label} · ${dotSize}px stroke`}
                             className={cn(
-                              'rounded-full transition',
-                              activeSize === s.id ? 'bg-accent-200' : 'bg-ink-200',
+                              'h-7 min-w-[34px] px-2 rounded-full grid place-items-center transition relative',
+                              activeSize === s.id
+                                ? 'bg-accent-500/25 ring-1 ring-accent-500/40'
+                                : 'hover:bg-white/10',
                             )}
-                            style={{ width: s.dot, height: s.dot }}
-                          />
-                        </button>
-                      ))}
+                          >
+                            <span
+                              className={cn(
+                                'rounded-full transition',
+                                activeSize === s.id ? 'bg-accent-200' : 'bg-ink-200',
+                              )}
+                              style={{ width: dotSize, height: dotSize }}
+                            />
+                          </button>
+                        );
+                      })}
                       <button
                         onClick={() => cycleSize(1)}
                         title="Bigger"
@@ -366,9 +430,10 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
                 )}
               </AnimatePresence>
 
-              {/* Tools row — scrollable on narrow viewports (phones, portrait iPad) */}
+              {/* Tools row — scrollable on narrow viewports (phones, portrait iPad)
+                  Layout: META tools | writing instruments (Pencil → Highlight) | SHAPE tools | image / undo / zoom / export */}
               <div className="self-center max-w-full overflow-x-auto no-scrollbar flex items-center gap-0.5 p-1 rounded-2xl bg-ink-900/90 backdrop-blur-2xl border border-white/10 shadow-panel">
-                {TOOLS.map((t) => {
+                {META_TOOLS.map((t) => {
                   const Icon = t.Icon;
                   const active = activeTool === t.id;
                   return (
@@ -378,9 +443,51 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
                       title={t.label}
                       className={cn(
                         'p-2.5 rounded-xl transition',
-                        active
-                          ? 'bg-accent-500/25 text-accent-100'
-                          : 'text-ink-200 hover:text-white hover:bg-white/10',
+                        active ? 'bg-accent-500/25 text-accent-100' : 'text-ink-200 hover:text-white hover:bg-white/10',
+                      )}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  );
+                })}
+
+                <span className="w-px h-6 bg-white/10 mx-1" />
+
+                {/* Writing instruments — each is a (tool + size + dash) preset */}
+                {PEN_STYLES.map((p) => {
+                  const Icon = p.Icon;
+                  const active = activePenStyle === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      onClick={() => pickPenStyle(p.id)}
+                      title={`${p.label} · ${p.hint}`}
+                      className={cn(
+                        'p-2.5 rounded-xl transition',
+                        active ? 'bg-accent-500/25 text-accent-100' : 'text-ink-200 hover:text-white hover:bg-white/10',
+                      )}
+                    >
+                      <Icon size={16} />
+                    </button>
+                  );
+                })}
+
+                <span className="w-px h-6 bg-white/10 mx-1" />
+
+                {SHAPE_TOOLS.map((t) => {
+                  const Icon = t.Icon;
+                  const active = activeTool === t.id && !PEN_STYLE_BY_ID[activePenStyle];
+                  // Eraser etc. don't have a pen-style, so they show active
+                  // independent of activePenStyle.
+                  const isActive = activeTool === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => pickTool(t.id)}
+                      title={t.label}
+                      className={cn(
+                        'p-2.5 rounded-xl transition',
+                        isActive ? 'bg-accent-500/25 text-accent-100' : 'text-ink-200 hover:text-white hover:bg-white/10',
                       )}
                     >
                       <Icon size={16} />
