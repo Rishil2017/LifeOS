@@ -4,12 +4,13 @@ import { MiniCalendar } from './MiniCalendar';
 import { stickerById, STICKERS } from '@/lib/stickers';
 import { fromKey, fmtShortDate, dkey } from '@/lib/date';
 import {
-  Pin, Heart, Image as ImageIcon, FileText, Sparkles, Filter, Circle, Flame, BarChart3, LogOut, Cloud, CloudOff, Compass, Lock,
+  Pin, Heart, Image as ImageIcon, FileText, Filter, Circle, Flame, BarChart3, LogOut, Cloud, CloudOff, Compass, Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { supabaseEnabled } from '@/lib/supabase';
 import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
 import { askConfirm } from '@/lib/confirm';
+import { Logo } from '@/components/Logo';
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const {
@@ -44,9 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col w-full h-full px-4 py-5 overflow-y-auto">
       <div className="flex items-center gap-2 mb-5">
-        <div className="size-8 rounded-lg bg-gradient-to-br from-accent-500 to-accent-700 grid place-items-center shadow-glow">
-          <Sparkles size={16} className="text-white" />
-        </div>
+        <Logo className="size-9" />
         <div>
           <div className="text-sm font-semibold tracking-tight">Life OS</div>
           <div className="text-[11px] text-ink-400">Personal Calendar</div>

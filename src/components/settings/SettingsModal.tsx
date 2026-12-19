@@ -12,6 +12,7 @@ import { supabaseEnabled } from '@/lib/supabase';
 import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
 import type { AccentTheme } from '@/types';
 import { askConfirm } from '@/lib/confirm';
+import { Logo } from '@/components/Logo';
 
 type Section = 'appearance' | 'account' | 'about';
 
@@ -412,9 +413,7 @@ function AboutSection() {
   return (
     <div className="space-y-4">
       <div className="card p-5 text-center">
-        <div className="size-12 rounded-2xl bg-gradient-to-br from-accent-500 to-accent-700 grid place-items-center shadow-glow mx-auto">
-          <span className="text-white text-xl">✦</span>
-        </div>
+        <Logo className="size-16 mx-auto" />
         <div className="mt-3 font-serif text-2xl tracking-tight">Life OS</div>
         <div className="text-[11px] text-ink-400">Personal calendar · journal · planner</div>
       </div>

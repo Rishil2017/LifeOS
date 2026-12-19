@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="72" height="72" alt="Life OS logo" />
+<img src="public/logo.png" width="120" height="120" alt="Life OS logo" />
 
 # Life OS
 

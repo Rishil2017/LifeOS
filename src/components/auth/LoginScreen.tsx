@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Loader2 } from 'lucide-react';
 import { signIn, signUp } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { Logo } from '@/components/Logo';
 
 type Mode = 'signin' | 'signup';
 
@@ -66,9 +67,7 @@ export function LoginScreen() {
         <div className="card p-7 md:p-8">
           {/* Brand */}
           <div className="flex items-center gap-2 mb-7">
-            <div className="size-9 rounded-xl bg-gradient-to-br from-accent-500 to-accent-700 grid place-items-center shadow-glow">
-              <Sparkles size={17} className="text-white" />
-            </div>
+            <Logo className="size-10" />
             <div>
               <div className="text-sm font-semibold tracking-tight">Life OS</div>
               <div className="text-[11px] text-ink-400">Personal Calendar</div>
