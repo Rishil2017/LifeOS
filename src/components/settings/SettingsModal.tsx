@@ -422,10 +422,10 @@ function AboutSection() {
         <Github size={16} className="text-ink-300" />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium">Source on GitHub</div>
-          <div className="text-[11px] text-ink-400 truncate">github.com/Rishil2017/life-os</div>
+          <div className="text-[11px] text-ink-400 truncate">github.com/Rishil2017/LifeOS</div>
         </div>
         <a
-          href="https://github.com/Rishil2017/life-os"
+          href="https://github.com/Rishil2017/LifeOS"
           target="_blank" rel="noreferrer noopener"
           className="btn-soft text-xs"
         >Open</a>

@@ -8,7 +8,7 @@
 
 Click any day and it opens into a full workspace: notes, tasks, goals, habits, mood, photos, a timeline, a sketchbook and an evening reflection. Everything saves instantly, on your own device.
 
-[![Live demo](https://img.shields.io/badge/Live%20demo-open%20app-a855f7?style=for-the-badge)](https://rishil2017.github.io/life-os/)
+[![Live demo](https://img.shields.io/badge/Live%20demo-open%20app-a855f7?style=for-the-badge)](https://rishil2017.github.io/LifeOS/)
 [![Run locally](https://img.shields.io/badge/Run%20locally-3%20commands-111?style=for-the-badge)](#-run-it-on-your-computer)
 
 ![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
@@ -120,8 +120,8 @@ You only need **Node.js**. No database, no account, no API keys.
 ### Quick start (if you already use Node)
 
 ```bash
-git clone https://github.com/Rishil2017/life-os.git
-cd life-os
+git clone https://github.com/Rishil2017/LifeOS.git
+cd LifeOS
 npm install
 npm run dev
 ```
@@ -258,7 +258,7 @@ supabase-schema.sql   Tables for optional cloud sync
 - [ ] Trade journal module with R-multiple stats
 - [ ] Recurring tasks and habits schedule
 
-Ideas are welcome in [Issues](https://github.com/Rishil2017/life-os/issues).
+Ideas are welcome in [Issues](https://github.com/Rishil2017/LifeOS/issues).
 
 ---
 
