@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Settings, Palette, User, Info, X, Check, Upload, Loader2, Cloud, LogOut, Github, ImageIcon, Sliders,
-} from 'lucide-react';
+  Settings, Palette, User, Info, X, Check, Upload, Loader2, Cloud, LogOut, Github, ImageIcon, Sliders, Coffee } from 'lucide-react';
 import { useDayStore } from '@/store/DayStore';
 import { storage } from '@/lib/storage';
 import { fileToDataUrl, cn } from '@/lib/utils';
@@ -429,8 +428,20 @@ function AboutSection() {
           className="btn-soft text-xs"
         >Open</a>
       </div>
+      <div className="card p-4 flex items-center gap-3">
+        <Coffee size={16} className="text-amber-300" />
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-medium">Support Life OS</div>
+          <div className="text-[11px] text-ink-400 truncate">Free, open source, no ads. A coffee keeps it growing.</div>
+        </div>
+        <a
+          href="https://buymeacoffee.com/rishil"
+          target="_blank" rel="noreferrer noopener"
+          className="btn-soft text-xs"
+        >☕ Buy me a coffee</a>
+      </div>
       <div className="text-center text-[11px] text-ink-400">
-        Built for one user · synced everywhere · permanently yours.
+        Free and open source · your data stays yours.
       </div>
     </div>
   );
