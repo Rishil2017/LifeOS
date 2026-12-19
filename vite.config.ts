@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
 export default defineConfig({
+  // Relative asset paths so the build works on any host or sub-path (GitHub Pages, Netlify, a folder).
+  base: './',
   plugins: [react()],
   resolve: {
     alias: {

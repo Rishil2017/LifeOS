@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDayStore } from '@/store/DayStore';
 import { dkey } from '@/lib/date';
 import { addDays, format, startOfWeek, subYears } from 'date-fns';
@@ -29,6 +29,12 @@ const LEVEL_BG: Record<number, string> = {
 export function YearHeatmap() {
   const { days, openWorkspace, habitLogs } = useDayStore();
   const [hover, setHover] = useState<CellInfo | null>(null);
+  // Start scrolled to the newest weeks so the current month is in view.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, []);
 
   // Build a 53-week grid ending today, starting from Monday of a year ago.
   const grid = useMemo(() => {
@@ -91,7 +97,7 @@ export function YearHeatmap() {
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div ref={scrollRef} className="overflow-x-auto">
         <div className="relative min-w-[760px]">
           {/* Month strip */}
           <div className="relative h-4 mb-1">

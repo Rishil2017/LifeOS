@@ -17,7 +17,7 @@ import { supabase, supabaseEnabled } from '@/lib/supabase';
 import { onAuthStateChange } from '@/lib/auth';
 import { dkey } from '@/lib/date';
 import {
-  generateFullDemo, DEMO_SEED_KEY, isAnyDemoDate,
+  generateFullDemo, generateDecemberDemo, DEMO_SEED_KEY, isAnyDemoDate,
 } from '@/lib/demoData';
 import { emptyThreeSixNine, normalizeEntry, isFullyComplete } from '@/lib/threeSixNine';
 import {
@@ -223,6 +223,10 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
       // asked for trading-only vision board, identity and milestones.
       if (!localStorage.getItem(DEMO_SEED_KEY)) {
         const demo = generateFullDemo();
+        // v6: also fill December 2026 (past days complete, future days planned).
+        const dec = generateDecemberDemo();
+        Object.assign(demo.days, dec.days);
+        Object.assign(demo.habitLogs, dec.habitLogs);
 
         // Days — fill any April / May slot that's currently empty.
         Object.values(demo.days).forEach((day) => {
@@ -248,8 +252,11 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
         });
 
         // Future Self — replace with the trading showcase bundle.
-        p = { ...p, futureSelf: demo.futureSelf };
-        storage.savePrefs(p);
+        // Only fill it if the user has nothing there yet.
+        if (!p.futureSelf || !(p.futureSelf.visionItems?.length || p.futureSelf.identityStatements?.length)) {
+          p = { ...p, futureSelf: demo.futureSelf };
+          storage.savePrefs(p);
+        }
 
         localStorage.setItem(DEMO_SEED_KEY, '1');
       }
@@ -405,19 +412,19 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
   // Demo data — clear the April 2026 showcase entries (and stop re-seeding).
   // ---------------------------------------------------------------------------
   const clearAprilDemo = useCallback(() => {
-    Object.keys(days).forEach((d) => {
-      if (isAnyDemoDate(d)) storage.deleteDay(d);
-    });
+    const isDemoDay = (k: string) => isAnyDemoDate(k) || !!days[k]?.isDemo;
+    const demoKeys = new Set(Object.keys(days).filter(isDemoDay));
+    demoKeys.forEach((d) => storage.deleteDay(d));
     setDays((prev) => {
       const next: Record<DateKey, DayData> = {};
       for (const [k, v] of Object.entries(prev)) {
-        if (!isAnyDemoDate(k)) next[k] = v;
+        if (!demoKeys.has(k)) next[k] = v;
       }
       return next;
     });
     Object.keys(habitLogs).forEach((k) => {
       const date = k.split(':')[1];
-      if (date && isAnyDemoDate(date)) {
+      if (date && demoKeys.has(date)) {
         const [hid, d] = k.split(':');
         storage.setHabitLog(hid, d, false);
       }
@@ -426,7 +433,7 @@ export function DayStoreProvider({ children }: { children: ReactNode }) {
       const next: HabitLogs = {};
       for (const k of Object.keys(prev)) {
         const date = k.split(':')[1];
-        if (!date || !isAnyDemoDate(date)) next[k] = true;
+        if (!date || !demoKeys.has(date)) next[k] = true;
       }
       return next;
     });

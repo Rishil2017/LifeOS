@@ -11,6 +11,7 @@ import { generateGradientPalette, generateSolidPalette, isValidHex } from '@/lib
 import { supabaseEnabled } from '@/lib/supabase';
 import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
 import type { AccentTheme } from '@/types';
+import { askConfirm } from '@/lib/confirm';
 
 type Section = 'appearance' | 'account' | 'about';
 
@@ -387,7 +388,7 @@ function AccountSection() {
             </div>
             <button
               onClick={async () => {
-                if (!confirm('Sign out from this device?')) return;
+                if (!(await askConfirm('Sign out from this device?', 'Sign out'))) return;
                 await signOut();
               }}
               className="btn-soft text-xs"
@@ -421,10 +422,10 @@ function AboutSection() {
         <Github size={16} className="text-ink-300" />
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium">Source on GitHub</div>
-          <div className="text-[11px] text-ink-400 truncate">github.com/Rishil2017/lifeos-calendar-</div>
+          <div className="text-[11px] text-ink-400 truncate">github.com/Rishil2017/life-os</div>
         </div>
         <a
-          href="https://github.com/Rishil2017/lifeos-calendar-"
+          href="https://github.com/Rishil2017/life-os"
           target="_blank" rel="noreferrer noopener"
           className="btn-soft text-xs"
         >Open</a>

@@ -11,6 +11,7 @@ import { removeImageBackground, blobToFile } from '@/lib/bgRemove';
 import type { VisionItem } from '@/types';
 import { AddContentMenu, type AddContentChoice } from './AddContentMenu';
 import { fontCss, TextStyleEditor } from './TextStyleEditor';
+import { showNotice } from '@/lib/confirm';
 
 /**
  * Canvas-style Vision Board.
@@ -85,7 +86,7 @@ export function VisionBoard({
       });
     } catch (err) {
       console.error('[cutout] failed', err);
-      alert('Could not remove background. Try a clearer image with a defined subject.');
+      void showNotice('Could not remove background. Try a clearer image with a defined subject.');
     } finally {
       setBgRemoveStatus(null);
     }

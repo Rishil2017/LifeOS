@@ -9,6 +9,7 @@ import {
 import { cn } from '@/lib/utils';
 import { supabaseEnabled } from '@/lib/supabase';
 import { getCurrentSession, onAuthStateChange, signOut } from '@/lib/auth';
+import { askConfirm } from '@/lib/confirm';
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const {
@@ -226,7 +227,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </div>
             <button
               onClick={async () => {
-                if (!confirm('Sign out from this device?')) return;
+                if (!(await askConfirm('Sign out from this device?', 'Sign out'))) return;
                 await signOut();
                 onNavigate?.();
               }}

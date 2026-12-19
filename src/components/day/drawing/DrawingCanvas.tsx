@@ -12,6 +12,7 @@ import {
   GripHorizontal, ChevronDown, ChevronUp, Minus, Plus, Feather, PenTool, Edit3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { askConfirm } from '@/lib/confirm';
 
 interface Props {
   /** Existing snapshot to restore (or undefined for fresh canvas). */
@@ -269,9 +270,9 @@ export default function DrawingCanvas({ snapshot, onChange, onExportPNG, transpa
     } catch (e) { console.warn('[drawing] export failed', e); }
   };
 
-  const handleClear = () => {
+  const handleClear = async () => {
     if (!editor) return;
-    if (!confirm('Clear the entire canvas? This cannot be undone.')) return;
+    if (!(await askConfirm('Clear the entire canvas? This cannot be undone.', 'Clear'))) return;
     const allIds = [...editor.getCurrentPageShapeIds()];
     if (allIds.length) editor.deleteShapes(allIds);
   };

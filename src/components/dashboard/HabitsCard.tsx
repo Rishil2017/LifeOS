@@ -4,6 +4,7 @@ import { useDayStore } from '@/store/DayStore';
 import { dkey } from '@/lib/date';
 import { Plus, X, Flame, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { askConfirm } from '@/lib/confirm';
 
 const EMOJIS = ['🎯', '🏋️', '📚', '🧘', '💧', '🧠', '🍎', '🏃', '🎨', '✍️', '☀️', '🌙'];
 const COLORS = ['#a855f7', '#10b981', '#f97316', '#3b82f6', '#f43f5e', '#06b6d4', '#eab308', '#8b5cf6'];
@@ -142,8 +143,8 @@ export function HabitsCard() {
                     {streak}
                   </div>
                   <button
-                    onClick={() => {
-                      if (confirm(`Delete habit "${h.name}"?`)) removeHabit(h.id);
+                    onClick={async () => {
+                      if (await askConfirm(`Delete habit "${h.name}"?`, 'Delete')) removeHabit(h.id);
                     }}
                     className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-white/10 transition"
                     aria-label="Delete habit"

@@ -14,7 +14,7 @@ export const MAY_2026_PREFIX   = '2026-05';
 // Bump this string whenever we want every device to re-run the seed. v5
 // layers in 31 trading-themed days for May 2026 + replaces the Future Self
 // with a trading-focused identity / vision board / milestones / proofs.
-export const DEMO_SEED_KEY = 'lifeos.demo.v5.seeded';
+export const DEMO_SEED_KEY = 'lifeos.demo.v6.seeded';
 
 // Days that should display the drawing indicator (no real snapshot — opens a
 // fresh canvas when clicked).
@@ -548,7 +548,7 @@ function generateFutureSelf(): FutureSelfData {
 
   return {
     targetYear: 2027,
-    identityName: 'Founder Rishil',
+    identityName: 'Future Founder',
     vision: 'Building the company that defines my decade. Health, work, family — all aligned, all compounding.',
     visionItems,
     identityStatements: [
@@ -1053,7 +1053,7 @@ function generateTradingFutureSelf(): FutureSelfData {
 
   return {
     targetYear: 2028,
-    identityName: 'Trader Rishil',
+    identityName: 'Disciplined Trader',
     vision: 'Trading is my craft and my edge. I compound capital, skill and discipline. The market pays the patient operator — and that is who I am.',
     visionItems,
     identityStatements: [
@@ -1142,4 +1142,218 @@ export function generateFullDemo(): DemoBundle {
     habitLogs,
     futureSelf: generateTradingFutureSelf(),
   };
+}
+
+// =============================================================================
+// DECEMBER 2026 — "lived-in" month: indices trading + daily life in winter.
+// Past days are fully filled, today is half-done, later days hold plans only.
+// Photos are bundled with the app under /demo/dec so they load anywhere.
+// =============================================================================
+
+export const DECEMBER_2026_PREFIX = '2026-12';
+
+const DEC_IMG = (name: string) => `${import.meta.env.BASE_URL}demo/dec/${name}`;
+const DEC_CHARTS = Array.from({ length: 12 }, (_, i) => `chart-${String(i + 1).padStart(2, '0')}.jpg`);
+const DEC_SCENES = ['scene-coffee.jpg', 'scene-desk.jpg', 'scene-gym.jpg', 'scene-books.jpg', 'scene-skyline.jpg', 'scene-winter-walk.jpg'];
+
+function decKey(day: number): DateKey {
+  return `2026-12-${day.toString().padStart(2, '0')}`;
+}
+function decTs(day: number, hour = 9, min = 0): number {
+  return new Date(2026, 11, day, hour, min).getTime();
+}
+
+// Day-by-day story (Dec 1, 2026 is a Tuesday; markets are closed on weekends).
+interface DecDaySpec { note: string; mood: Mood; stickers: string[]; charts: number[]; scenes: string[]; weekend?: boolean }
+const DEC_DAYS: Record<number, DecDaySpec> = {
+  1: { mood: 'great', stickers: ['win', 'locked-in', 'focused'], charts: [0], scenes: ['scene-desk.jpg'],
+    note: '<h2>Dec 1 · New month, same rules.</h2><p>Wrote the December goals on the whiteboard: <strong>+15R</strong>, max 2 trades a day, no trading after two losses. NAS100 opened with a clean gap fill. Took the long at the 5m demand, +2.1R.</p><blockquote>Boring execution is the goal.</blockquote>' },
+  2: { mood: 'great', stickers: ['win', 'discipline'], charts: [1], scenes: [],
+    note: '<h2>US30 short worked.</h2><p>Waited for the 9:45 retest of the overnight high. Short with stop above the wick, target prior day low. +1.8R by 10:30. Laptop closed by 11.</p><ul><li>Entry checklist 8/8</li><li>No second trade, nothing clean</li></ul>' },
+  3: { mood: 'okay', stickers: ['loss', 'discipline'], charts: [2], scenes: ['scene-winter-walk.jpg'],
+    note: '<h2>Took the loss properly.</h2><p>NAS100 long at 21,390 looked good, then the market rolled over hard. Full stop, -1R. Walked for 20 minutes in the snow. Came back, no revenge.</p><p>The loss was in the plan. The walk is now in the plan too.</p>' },
+  4: { mood: 'amazing', stickers: ['win', 'success', 'locked-in'], charts: [4], scenes: ['scene-coffee.jpg'],
+    note: '<h2>Best trade of the week.</h2><p>NAS100 opening drive. Bias was long from the daily, 5m flag broke at 21,620. Held the runner past my 1R itch: <mark>+3.0R</mark>. This is the trade I want to repeat 100 times.</p>' },
+  5: { mood: 'good', stickers: ['study', 'reading'], charts: [], scenes: ['pnl-week-1.jpg', 'scene-books.jpg'], weekend: true,
+    note: '<h2>Saturday · weekly review.</h2><p>Week 1 numbers:</p><ol><li>4 trades, 3 wins, <strong>+5.9R</strong></li><li>Adherence: 92%</li><li>One slip: checked P&amp;L during a live trade</li></ol><p>Backtested 30 more opening-drive samples in the afternoon.</p>' },
+  6: { mood: 'good', stickers: ['family', 'reading'], charts: [], scenes: ['scene-winter-walk.jpg'], weekend: true,
+    note: '<h2>Sunday reset.</h2><p>No charts. Long winter walk, groceries, meal prep for the week. Long call with family in the evening. Levels for Monday marked in 15 minutes, then laptop closed.</p>' },
+  7: { mood: 'good', stickers: ['win', 'study'], charts: [5], scenes: [],
+    note: '<h2>Slow Monday.</h2><p>US30 long at the 15m demand, +1.5R. Market went dead after 11. Spent the afternoon backtesting the opening-drive setup: 40 more samples logged.</p>' },
+  8: { mood: 'great', stickers: ['win', 'focused'], charts: [8], scenes: [],
+    note: '<h2>Fed eve.</h2><p>US30 short in the morning, +2.0R. Flat into the afternoon on purpose: no positions into Fed day. Marked levels for tomorrow and slept early.</p>' },
+  9: { mood: 'amazing', stickers: ['win', 'success', 'discipline'], charts: [9], scenes: ['scene-skyline.jpg'],
+    note: '<h2>Fed day · sat out the news.</h2><p>Zero trades before the release. Watched NAS100 swing 300 points in ten minutes. Took one post-news continuation long at 21,540 after the dust settled: <mark>+2.6R</mark>.</p><p>Patience around news is an edge, not a weakness.</p>' },
+  10: { mood: 'meh', stickers: ['loss', 'tired'], charts: [6], scenes: [],
+    note: '<h2>GBPUSD stopped out.</h2><p>Broke my own rule: took a pair that is not on the December list. -1R. Not a disaster, but a sloppy one. Pinned the watchlist to the monitor: <strong>NAS100, US30, EURUSD</strong>. That is it.</p>' },
+  11: { mood: 'great', stickers: ['win', 'gym'], charts: [7], scenes: ['scene-gym.jpg'],
+    note: '<h2>Quick scalp, then done.</h2><p>NAS100 1m short at the opening rejection, +1.2R in 6 minutes. Felt the urge to keep going. Didn\'t. Gym at noon instead.</p>' },
+  12: { mood: 'good', stickers: ['study', 'discipline'], charts: [], scenes: ['pnl-week-2.jpg', 'scene-desk.jpg'], weekend: true,
+    note: '<h2>Saturday · week 2 review.</h2><p>5 trades, 4 wins, <strong>+6.3R</strong>. Two weeks in: +12.2R. The job now is to not give it back. Cleaned up the chart layout and rewrote the entry checklist.</p>' },
+  13: { mood: 'great', stickers: ['reading', 'family'], charts: [], scenes: ['scene-books.jpg'], weekend: true,
+    note: '<h2>Sunday · rest.</h2><p>Hot chocolate, two chapters of <em>Trading in the Zone</em>, and a long family call. No screens after 6 PM.</p>' },
+  14: { mood: 'good', stickers: ['loss', 'discipline'], charts: [11], scenes: [],
+    note: '<h2>Small loss, good process.</h2><p>NAS100 short at 21,810, cut it at -0.5R when structure changed. Old me would have held to the full stop and hoped. New me reads the tape.</p>' },
+  15: { mood: 'okay', stickers: ['no-trade', 'study'], charts: [], scenes: ['scene-desk.jpg'],
+    note: '<h2>No trade day.</h2><p>Chop all morning, no clean structure. Closed the platform at 10:15. Spent the time on the 2027 plan: funded account target, bigger size after 3 green months.</p>' },
+  16: { mood: 'great', stickers: ['win', 'locked-in', 'gym'], charts: [3, 0], scenes: ['scene-gym.jpg'],
+    note: '<h2>Two winners.</h2><p>EURUSD London short +2.4R, then NAS100 long +2.1R at the open. Both straight from the playbook. Journal done by 2 PM, evening free.</p>' },
+  17: { mood: 'okay', stickers: ['win', 'focused'], charts: [10], scenes: ['pnl-week-3.jpg'],
+    note: '<h2>Uncomfortable win.</h2><p>XAUUSD long hit TP for +1.9R, but gold is not on my list and the entry was late. A win that breaks the rules is still a mistake. Logged it honestly. Week so far: +5.9R.</p>' },
+};
+const DEC_FALLBACK: DecDaySpec = DEC_DAYS[16];
+
+const DEC_PLAN_NOTES: Record<number, string> = {
+  18: '<h2>Today · plan.</h2><p>NY open only. Bias neutral after yesterday\'s range. Watch 21,600 on NAS100. Max 2 trades.</p><p><em>Evening: weekly review draft.</em></p>',
+  19: '<h2>Saturday plan.</h2><p>Weekly review, backtest 30 opening-drive samples, long walk.</p>',
+  20: '<h2>Sunday plan.</h2><p>Rest day. Meal prep, family call, read.</p>',
+  21: '<h2>Week 4 plan.</h2><p>Light holiday volume expected. Half size all week.</p>',
+  24: '<h2>Christmas Eve.</h2><p>No trading. Family dinner.</p>',
+  25: '<h2>Christmas.</h2><p>Markets closed. Phone off.</p>',
+  31: '<h2>Year-end review.</h2><p>Full 2026 review: P&amp;L, adherence, biggest lessons, 2027 rules.</p>',
+};
+
+const DEC_FUTURE_TASKS: string[][] = [
+  ['Mark daily levels by 8 AM', 'NY open only · max 2 trades', 'Journal every trade', 'Workout'],
+  ['Weekly review', 'Backtest 30 samples', 'Clean desk + charts layout', 'Long walk'],
+  ['Half size this week', 'Check holiday market hours', 'Read 30 min', 'Plan gifts'],
+  ['Year-end review draft', 'Export December trades', 'Write 2027 rules', 'Book dentist'],
+];
+const DEC_FUTURE_TIMELINE: { time: string; title: string }[][] = [
+  [{ time: '08:00', title: 'Pre-market levels' }, { time: '09:30', title: 'NY open block' }, { time: '12:00', title: 'Gym' }, { time: '20:00', title: 'Plan tomorrow' }],
+  [{ time: '10:00', title: 'Weekly review' }, { time: '14:00', title: 'Backtest session' }, { time: '17:00', title: 'Winter walk' }],
+];
+
+function decMedia(day: number) {
+  const spec = DEC_DAYS[day] ?? DEC_FALLBACK;
+  const names = [...spec.charts.map((i) => DEC_CHARTS[i]), ...spec.scenes];
+  return names.map((name, idx) => ({
+    id: `dm-${day}-${idx}`,
+    kind: 'image' as const,
+    name,
+    url: DEC_IMG(name),
+    size: 60000,
+    mime: 'image/jpeg',
+    addedAt: decTs(day, 11 + idx),
+  }));
+}
+
+function decFullDay(day: number, partial: boolean): DayData {
+  const seed = day * 31;
+  const spec = DEC_DAYS[day] ?? DEC_FALLBACK;
+  const weekend = new Date(2026, 11, day).getDay() % 6 === 0;
+  const taskTexts = weekend ? TRADING_TASK_POOLS[5] : TRADING_TASK_POOLS[day % TRADING_TASK_POOLS.length];
+  const tasks = taskTexts.map((text, idx) => {
+    const priorityRoll = rand(seed * 17 + idx);
+    const priority: Priority = priorityRoll < 0.25 ? 'high' : priorityRoll < 0.7 ? 'med' : 'low';
+    return {
+      id: `dt-${day}-${idx}`,
+      text,
+      done: partial ? idx < 3 : rand(seed * 7 + idx) > 0.15,
+      priority,
+      createdAt: decTs(day, 7, idx),
+    };
+  });
+  const targets = TRADING_TARGET_POOLS[day % TRADING_TARGET_POOLS.length].map((t, idx) => ({
+    id: `dtg-${day}-${idx}`,
+    label: t.label.replace('&lt;', '<'),
+    progress: partial ? Math.min(t.progress, 40) : t.progress,
+    done: partial ? false : t.done,
+  }));
+  const timeline = (weekend ? DEC_FUTURE_TIMELINE[1] : TRADING_TIMELINE_POOLS[day % TRADING_TIMELINE_POOLS.length]).map((e, idx) => ({
+    id: `dtl-${day}-${idx}`,
+    time: e.time,
+    title: e.title,
+  }));
+  const linkCount = day % 3 === 0 ? 2 : day % 2 === 0 ? 1 : 0;
+  const links = pickN(TRADING_LINK_POOL, linkCount, seed * 13).map((l, idx) => ({
+    id: `dl-${day}-${idx}`,
+    url: l.url,
+    title: l.title,
+    addedAt: decTs(day, 15, idx),
+  }));
+  const reflection: DayData['reflection'] = partial ? undefined : {
+    wins: pick(TRADING_WINS, seed),
+    learned: pick(TRADING_LEARNED, seed * 2),
+    grateful: pick(TRADING_GRATEFUL, seed * 3),
+    movedCloser: pick(TRADING_MOVED_CLOSER, seed * 5),
+    distracted: pick(TRADING_DISTRACTED, seed * 6),
+    proud: pick(TRADING_PROUD, seed * 7),
+    improveTomorrow: pick(TRADING_IMPROVE, seed * 8),
+  };
+  const nine = generateMay369(day);
+  const threeSixNine: ThreeSixNineEntry = partial
+    ? { intentions: nine.intentions.map((x) => ({ ...x, done: false })), alignment: nine.alignment.map((a) => ({ ...a, answered: false, value: 50 })), reflections: nine.reflections.map((r) => ({ ...r, response: '' })) }
+    : { ...nine, completedAt: nine.completedAt ? decTs(day, 22) : undefined };
+
+  return {
+    date: decKey(day),
+    notesHtml: partial ? (DEC_PLAN_NOTES[day] ?? '<h2>Today · plan.</h2><p>NY open only. Max 2 trades.</p>') : spec.note,
+    tasks,
+    targets,
+    media: partial ? decMedia(1).slice(0, 1).map((m) => ({ ...m, id: `dm-${day}-0`, name: 'scene-coffee.jpg', url: DEC_IMG('scene-coffee.jpg') })) : decMedia(day),
+    links,
+    stickerIds: partial ? ['focused'] : spec.stickers,
+    mood: partial ? 'good' : spec.mood,
+    timeline,
+    pinned: [1, 4, 9].includes(day),
+    favorite: [4, 9, 16].includes(day),
+    reflection,
+    focusMinutes: partial ? 45 : 70 + Math.floor(rand(seed * 19) * 120),
+    threeSixNine,
+    drawing: [5, 12, 15].includes(day) ? { _demo: true } : undefined,
+    isDemo: true,
+    updatedAt: decTs(day, 22),
+  };
+}
+
+function decPlannedDay(day: number): DayData {
+  const holiday = day === 24 || day === 25;
+  const weekend = [19, 20, 26, 27].includes(day);
+  const tasks = holiday ? [] : DEC_FUTURE_TASKS[day % DEC_FUTURE_TASKS.length].map((text, idx) => ({
+    id: `dt-${day}-${idx}`,
+    text,
+    done: false,
+    priority: (idx === 1 ? 'high' : 'med') as Priority,
+    createdAt: decTs(18, 21, idx),
+  }));
+  const timeline = holiday
+    ? [{ id: `dtl-${day}-0`, time: '18:00', title: day === 24 ? 'Family dinner' : 'Christmas lunch' }]
+    : (weekend ? DEC_FUTURE_TIMELINE[1] : DEC_FUTURE_TIMELINE[0]).map((e, idx) => ({ id: `dtl-${day}-${idx}`, ...e }));
+  return {
+    date: decKey(day),
+    notesHtml: DEC_PLAN_NOTES[day] ?? '',
+    tasks,
+    targets: holiday || weekend ? [] : [
+      { id: `dtg-${day}-0`, label: 'Max 2 trades', progress: 0, done: false },
+      { id: `dtg-${day}-1`, label: 'Journal complete', progress: 0, done: false },
+    ],
+    media: [],
+    links: [],
+    stickerIds: holiday ? ['family'] : [],
+    timeline,
+    isDemo: true,
+    updatedAt: decTs(18, 21),
+  };
+}
+
+/** December 2026 demo days, relative to today's date on this device. */
+export function generateDecemberDemo(now = new Date()): { days: Record<DateKey, DayData>; habitLogs: HabitLogs } {
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const days: Record<DateKey, DayData> = {};
+  const habitLogs: HabitLogs = {};
+  for (let d = 1; d <= 31; d++) {
+    const key = decKey(d);
+    const entry = key < todayKey ? decFullDay(d, false) : key === todayKey ? decFullDay(d, true) : decPlannedDay(d);
+    days[key] = entry;
+    if (key < todayKey) {
+      DEMO_HABITS.forEach((h, idx) => {
+        if (rand(d * 53 + idx) > 0.16) habitLogs[`${h.id}:${key}`] = true;
+      });
+    } else if (key === todayKey) {
+      habitLogs[`h-gym:${key}`] = true;
+      habitLogs[`h-no-phone:${key}`] = true;
+    }
+  }
+  return { days, habitLogs };
 }

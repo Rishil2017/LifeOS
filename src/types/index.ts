@@ -130,6 +130,8 @@ export interface DayData {
   /** tldraw store snapshot (serialized JSON). `any` because tldraw's snapshot
    *  type changes between versions and we want forward compatibility. */
   drawing?: any;
+  /** Set on days created by the built-in showcase data, so "Clear demo" can remove only those. */
+  isDemo?: boolean;
   updatedAt: number;
 }
 
@@ -248,7 +250,7 @@ export interface ProofMoment {
 
 export interface FutureSelfData {
   targetYear?: number;
-  identityName?: string;     // e.g. "Future Me", "Founder Rishil"
+  identityName?: string;     // e.g. "Future Me", "Disciplined Trader"
   vision?: string;           // 1–2 sentence headline vision
   visionItems: VisionItem[];
   identityStatements: IdentityStatement[];

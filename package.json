@@ -1,7 +1,13 @@
 {
-  "name": "life-os-calendar",
+  "name": "life-os",
   "private": true,
   "version": "1.0.0",
+  "description": "Calendar, journal and daily planner in one private, local-first workspace.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rishil2017/life-os.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

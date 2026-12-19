@@ -19,11 +19,11 @@ export function LoginScreen() {
     setError(null);
     setInfo(null);
     if (!email || !password) {
-      setError('Email aur password dono daalo.');
+      setError('Enter both your email and password.');
       return;
     }
     if (password.length < 6) {
-      setError('Password kam se kam 6 characters chahiye.');
+      setError('Password must be at least 6 characters.');
       return;
     }
     setSubmitting(true);
@@ -37,13 +37,13 @@ export function LoginScreen() {
         if (data.session) {
           // Confirm email off → already signed in. AuthGate handles transition.
         } else {
-          setInfo('Account ban gaya — ab sign in karo.');
+          setInfo('Account created. You can sign in now.');
           setMode('signin');
           setPassword('');
         }
       }
     } catch (err: any) {
-      setError(err?.message ?? 'Kuch galat ho gaya.');
+      setError(err?.message ?? 'Something went wrong. Please try again.');
     } finally {
       setSubmitting(false);
     }

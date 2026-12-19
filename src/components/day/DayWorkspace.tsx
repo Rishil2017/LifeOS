@@ -17,6 +17,7 @@ import { HabitsRow } from './HabitsRow';
 import { ReflectionPanel } from './ReflectionPanel';
 import { DrawingPanel } from './DrawingPanel';
 import { storage } from '@/lib/storage';
+import { askConfirm } from '@/lib/confirm';
 
 type Section = 'notes' | 'tasks' | 'targets' | 'media' | 'links' | 'timeline' | 'reflect' | 'draw';
 
@@ -45,8 +46,8 @@ export function DayWorkspace() {
 
   function togglePin() { updateDay(selectedDate, { pinned: !day.pinned }); }
   function toggleFav() { updateDay(selectedDate, { favorite: !day.favorite }); }
-  function clearDay() {
-    if (!confirm('Clear all entries for this day?')) return;
+  async function clearDay() {
+    if (!(await askConfirm('Clear all entries for this day?', 'Clear'))) return;
     storage.deleteDay(selectedDate);
     updateDay(selectedDate, () => ({
       date: selectedDate,
