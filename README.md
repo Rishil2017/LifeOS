@@ -17,6 +17,7 @@ Click any day and it opens into a full workspace: notes, tasks, goals, habits, m
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38bdf8?logo=tailwindcss&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-22c55e)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-f97316)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/rishil)
 
 <img src="docs/screenshots/dashboard.png" alt="Life OS dashboard" width="100%" />
 
@@ -269,6 +270,16 @@ Ideas are welcome in [Issues](https://github.com/Rishil2017/LifeOS/issues).
 3. Open a pull request with a short description and a screenshot
 
 Bug reports and feature requests are just as welcome.
+
+---
+
+## ☕ Support
+
+Life OS is free, open source and has no ads or tracking. If it helps you plan better days, you can support its development:
+
+<a href="https://buymeacoffee.com/rishil"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-%E2%98%95-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" /></a>
+
+Starring the repo and sharing it with a friend helps too.
 
 ---
 
