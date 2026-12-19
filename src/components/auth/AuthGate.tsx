@@ -22,9 +22,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
       return;
     }
 
-    let cancelled = false;
+    let canceled = false;
     getCurrentSession().then((s) => {
-      if (cancelled) return;
+      if (canceled) return;
       setSession(s);
       setCurrentUser(s?.user?.id ?? null);
       setLoading(false);
@@ -35,7 +35,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setCurrentUser(s?.user?.id ?? null);
     });
 
-    return () => { cancelled = true; unsub(); };
+    return () => { canceled = true; unsub(); };
   }, []);
 
   if (loading) {

@@ -86,7 +86,7 @@ const STROKE_TOOLS = new Set(['draw', 'highlight', 'eraser']);
 
 const COLORS: { id: string; label: string; hex: string }[] = [
   { id: 'black',        label: 'Black',  hex: '#0a0a0f' },
-  { id: 'grey',         label: 'Grey',   hex: '#52525b' },
+  { id: 'grey',         label: 'Gray',   hex: '#52525b' },
   { id: 'white',        label: 'White',  hex: '#ffffff' },
   { id: 'violet',       label: 'Violet', hex: '#a855f7' },
   { id: 'blue',         label: 'Blue',   hex: '#3b82f6' },

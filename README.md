@@ -107,7 +107,7 @@ Click a day to open rich-text notes, tasks with priorities, goals with progress 
 
 **Comfort**
 - <kbd>⌘</kbd><kbd>K</kbd> search across every day, <kbd>⌘</kbd><kbd>N</kbd> quick capture
-- 10 theme colours, a custom accent builder and wallpapers
+- 10 theme colors, a custom accent builder and wallpapers
 - Built-in sample month so you can explore before writing anything
 - Optional cloud sync across devices with Supabase
 
